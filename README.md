@@ -98,32 +98,52 @@ The proposed workflow:
 ## 📁 Project Structure
 
 ```text
-PhytoNex/
-│
-├── data/
-│   ├── raw/
-│   └── processed/
-│
-├── notebooks/
-│   └── experiments.ipynb
-│
-├── models/
-│
-├── src/
-│   ├── preprocessing/
-│   ├── classification/
-│   ├── segmentation/
-│   └── evaluation/
-│
-├── app/
-│   ├── frontend/
-│   └── backend/
-│
-├── tests/
-│
-├── requirements.txt
+phytonex/
+├── README.md
 ├── .gitignore
-└── README.md
+│
+├── backend/                  ← FastAPI (بايثون)
+│   ├── app/
+│   │   ├── main.py           ← الـ endpoints: /predict و/history و/health
+│   │   ├── model.py          ← تحميل النموذج والتنبؤ والمعايرة و"مش متأكد"
+│   │   ├── gradcam.py        ← توليد الـ heatmap
+│   │   ├── quality.py        ← فحص جودة الصورة + تقدير الـ severity (OpenCV)
+│   │   ├── recommendations.py← التوصيات العامة (من غير جرعات)
+│   │   ├── database.py       ← SQLite وجدول التشخيصات
+│   │   └── schemas.py        ← شكل الـ JSON (Pydantic)
+│   ├── weights/              ← model.pt و classes.json و meta.json (من كاجل)
+│   ├── tests/
+│   │   └── test_api.py
+│   ├── requirements.txt
+│   └── Dockerfile
+│
+├── frontend/                 ← React + Vite (جافا سكريبت)
+│   ├── src/
+│   │   ├── main.jsx
+│   │   ├── App.jsx
+│   │   ├── api.js            ← كل طلبات الـ API في مكان واحد
+│   │   ├── components/
+│   │   │   ├── UploadCard.jsx
+│   │   │   ├── ResultCard.jsx   ← المرض والثقة والـ heatmap والـ severity
+│   │   │   └── HistoryList.jsx
+│   │   ├── mock/
+│   │   │   └── predict.json  ← بيانات ثابتة للشغل قبل جهوزية الباك
+│   │   └── styles.css
+│   ├── index.html
+│   ├── package.json
+│   └── .env.example          ← VITE_API_URL
+│
+├── ml/                       ← شغل الـ AI (نوتبوكات وسكريبتات)
+│   ├── notebooks/
+│   │   ├── 01_data_exploration.ipynb
+│   │   ├── 02_train.ipynb        ← بتشغّله على Kaggle
+│   │   └── 03_evaluate_calibrate.ipynb  ← التقييم و cross-dataset والـ threshold
+│   ├── train.py              ← نفس التدريب كسكريبت لو احتجتوه
+│   └── reports/              ← جداول ورسومات النتايج للعرض
+│
+└── docs/
+├── api_contract.md       ← عقد الـ API اللي اتفقتوا عليه
+└── presentation/         ← السلايدات وملف الـ business canvas
 ```
 
 ## 🚀 Development Roadmap
