@@ -46,7 +46,7 @@ PhytoNex is designed around multiple AI components:
 
 ### Proposed Models
 
-- EfficientNet
+- VGG16
 - MobileNet
 - U-Net
 - DeepLabV3+
