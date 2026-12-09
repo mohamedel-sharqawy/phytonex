@@ -1,1 +1,46 @@
+# Model weights & large ML artifacts
 *.keras
+*.h5
+*.pt
+*.pth
+*.onnx
+*.tflite
+
+# Uploaded images & dataset archives (preserve .gitkeep)
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Frontend (React + Vite)
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Environment variables (keep .env.example)
+.env
+.env.*
+!.env.example
+
+# Python / FastAPI / Notebooks
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.ipynb_checkpoints/
+*.db
+*.sqlite
+*.sqlite3
+
+# IDE & OS
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/

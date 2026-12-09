@@ -1,0 +1,45 @@
+import React, { useState } from 'react';
+import Sidebar from './Sidebar';
+import TopNavbar from './TopNavbar';
+
+export default function AppLayout({
+  currentRole,
+  onRoleChange,
+  activeTab,
+  onSelectTab,
+  pageTitle,
+  pageSubtitle,
+  apiMode,
+  onToggleApiMode,
+  onResetDemo,
+  children,
+}) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  return (
+    <div dir="rtl" lang="ar" className="flex min-h-screen bg-[#F8F9FA] text-[#1B4332]">
+      <Sidebar
+        currentRole={currentRole}
+        activeTab={activeTab}
+        onSelectTab={onSelectTab}
+        mobileOpen={mobileOpen}
+        onCloseMobile={() => setMobileOpen(false)}
+        onResetDemo={onResetDemo}
+      />
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopNavbar
+          currentRole={currentRole}
+          onRoleChange={onRoleChange}
+          pageTitle={pageTitle}
+          pageSubtitle={pageSubtitle}
+          apiMode={apiMode}
+          onToggleApiMode={onToggleApiMode}
+          onOpenMobileMenu={() => setMobileOpen(true)}
+        />
+
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">{children}</main>
+      </div>
+    </div>
+  );
+}
