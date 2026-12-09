@@ -534,7 +534,7 @@ export default function LeafDetector({ onConsultEngineer, onOpenResearchModal })
             {isAnalyzing ? (
               <>
                 <Loader2 className="h-5 w-5 animate-spin" />
-                <span>جاري تحليل الورقة عبر نموذج FastAPI...</span>
+                <span>جاري تحليل الورقة عبر نموذج الذكي...</span>
               </>
             ) : (
               <>
@@ -586,7 +586,7 @@ export default function LeafDetector({ onConsultEngineer, onOpenResearchModal })
                 </div>
               </div>
 
-              {/* Uncertain / Quality / Crop Mismatch Warnings from FastAPI */}
+              {}
               {prediction.is_uncertain && (
                 <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs font-bold text-amber-900">
                   تنبيه عدم اليقين: درجة الثقة أقل من 60%. يُنصح بإعادة التصوير في إضاءة أوضح أو استشارة المهندس الزراعي مباشرة.
