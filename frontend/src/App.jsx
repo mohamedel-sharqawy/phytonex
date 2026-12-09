@@ -12,6 +12,7 @@ import {
   setApiMode,
   subscribeApiMode,
   resetDemoStore,
+  checkBackendHealth,
 } from './services/api';
 
 const DEFAULT_TAB_BY_ROLE = {
@@ -61,6 +62,7 @@ export default function App() {
   const [currentRole, setCurrentRole] = useState('farmer');
   const [activeTab, setActiveTab] = useState(DEFAULT_TAB_BY_ROLE.farmer);
   const [apiMode, setLocalApiMode] = useState(getApiMode());
+  const [backendHealth, setBackendHealth] = useState({ reachable: false, model_loaded: false });
 
   // حالة ربط فحص الورقة مع المحادثة أو نافذة الأبحاث
   const [pendingScanForChat, setPendingScanForChat] = useState(null);
@@ -72,8 +74,15 @@ export default function App() {
 
   useEffect(() => {
     const unsub = subscribeApiMode((mode) => setLocalApiMode(mode));
+    checkBackendHealth().then(setBackendHealth);
     return unsub;
   }, []);
+
+  useEffect(() => {
+    if (apiMode === 'live') {
+      checkBackendHealth().then(setBackendHealth);
+    }
+  }, [apiMode]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -120,6 +129,7 @@ export default function App() {
       pageTitle={headerInfo?.title}
       pageSubtitle={headerInfo?.subtitle}
       apiMode={apiMode}
+      backendHealth={backendHealth}
       onToggleApiMode={handleToggleApiMode}
       onResetDemo={handleResetDemo}
     >

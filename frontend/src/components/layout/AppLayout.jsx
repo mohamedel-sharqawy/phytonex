@@ -10,6 +10,7 @@ export default function AppLayout({
   pageTitle,
   pageSubtitle,
   apiMode,
+  backendHealth,
   onToggleApiMode,
   onResetDemo,
   children,
@@ -34,6 +35,7 @@ export default function AppLayout({
           pageTitle={pageTitle}
           pageSubtitle={pageSubtitle}
           apiMode={apiMode}
+          backendHealth={backendHealth}
           onToggleApiMode={onToggleApiMode}
           onOpenMobileMenu={() => setMobileOpen(true)}
         />

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Camera,
   UploadCloud,
@@ -14,10 +14,14 @@ import {
   Loader2,
   Navigation,
   RefreshCw,
+  History,
+  ExternalLink,
+  BarChart3,
 } from 'lucide-react';
 import {
   CROPS,
   predictLeafDisease,
+  getDiagnosisHistory,
 } from '../../services/api';
 import {
   validateLeafImage,
@@ -48,13 +52,23 @@ export default function LeafDetector({ onConsultEngineer, onOpenResearchModal })
   const [capturedTimestamp, setCapturedTimestamp] = useState('');
   const [showManualPin, setShowManualPin] = useState(false);
 
-  // حالة الفحص بالذكاء الاصطناعي
+  // حالة الفحص بالذكاء الاصطناعي وسجل الفحوصات
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [prediction, setPrediction] = useState(null);
   const [submitError, setSubmitError] = useState('');
+  const [historyData, setHistoryData] = useState({ total: 0, items: [], source: 'mock' });
 
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
+
+  const loadHistory = async () => {
+    const res = await getDiagnosisHistory(6, 0);
+    setHistoryData(res);
+  };
+
+  useEffect(() => {
+    loadHistory();
+  }, []);
 
   const captureMetadata = () => {
     const nowIso = new Date().toISOString();
@@ -142,6 +156,7 @@ export default function LeafDetector({ onConsultEngineer, onOpenResearchModal })
         ...result,
         imagePreviewUrl: validation.previewUrl,
       });
+      await loadHistory();
     } catch (err) {
       setSubmitError(err?.message || 'حدث خطأ أثناء تحليل الصورة. يرجى المحاولة مرة أخرى.');
     } finally {
@@ -155,6 +170,12 @@ export default function LeafDetector({ onConsultEngineer, onOpenResearchModal })
       badge: 'bg-emerald-100 text-[#1B4332] border-emerald-200',
       bar: 'bg-[#40916C]',
       icon: CheckCircle2,
+    },
+    low: {
+      label: 'إصابة خفيفة',
+      badge: 'bg-lime-100 text-lime-900 border-lime-200',
+      bar: 'bg-lime-600',
+      icon: AlertTriangle,
     },
     moderate: {
       label: 'إصابة متوسطة',
@@ -563,6 +584,51 @@ export default function LeafDetector({ onConsultEngineer, onOpenResearchModal })
                 </div>
               </div>
 
+              {/* Uncertain / Quality / Crop Mismatch Warnings from FastAPI */}
+              {prediction.is_uncertain && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs font-bold text-amber-900">
+                  تنبيه عدم اليقين: درجة الثقة أقل من 60%. يُنصح بإعادة التصوير في إضاءة أوضح أو استشارة المهندس الزراعي مباشرة.
+                </div>
+              )}
+
+              {prediction.quality_warning_ar && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs font-semibold text-amber-900">
+                  ملاحظة جودة الخادم: {prediction.quality_warning_ar}
+                </div>
+              )}
+
+              {prediction.crop_mismatch && (
+                <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs font-semibold text-sky-900">
+                  ملاحظة: تعرّف نموذج الذكاء الاصطناعي على الورقة ضمن محصول «{prediction.crop_name_ar}». تأكد من مطابقة الصورة للمحصول المختار.
+                </div>
+              )}
+
+              {/* Top-3 Predictions Breakdown */}
+              {Array.isArray(prediction.top3) && prediction.top3.length > 0 && (
+                <div className="rounded-xl border border-emerald-900/10 bg-[#F8F9FA] p-4">
+                  <div className="mb-2.5 flex items-center gap-1.5 text-xs font-extrabold text-[#1B4332]">
+                    <BarChart3 className="h-4 w-4 text-[#2D6A4F]" />
+                    <span>أعلى 3 احتمالات للتشخيص</span>
+                  </div>
+                  <div className="space-y-2">
+                    {prediction.top3.map((item, idx) => (
+                      <div key={item.class_name || idx} className="space-y-1">
+                        <div className="flex items-center justify-between text-[11px] font-bold">
+                          <span className="text-[#1B4332]">{item.class_name_ar}</span>
+                          <span className="text-[#2D6A4F]">{item.confidence}%</span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                          <div
+                            className="h-full rounded-full bg-[#40916C]"
+                            style={{ width: `${Math.min(100, item.confidence)}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Reference Comparison & Hash ID */}
               <div className="rounded-xl border border-emerald-900/10 p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -607,9 +673,14 @@ export default function LeafDetector({ onConsultEngineer, onOpenResearchModal })
 
               {/* Actionable Advice */}
               <div className="rounded-xl border border-[#D8F3DC] bg-[#D8F3DC]/35 p-4">
-                <h4 className="mb-2.5 text-sm font-extrabold text-[#1B4332]">
+                <h4 className="mb-2 text-sm font-extrabold text-[#1B4332]">
                   التوصيات الزراعية والخطوات التالية
                 </h4>
+                {prediction.summary_ar && (
+                  <p className="mb-3 rounded-lg bg-white/75 p-2.5 text-xs leading-relaxed text-[#1B4332]">
+                    {prediction.summary_ar}
+                  </p>
+                )}
                 <ul className="space-y-2 text-xs leading-relaxed text-[#1B4332]">
                   {(prediction.recommendations_ar || []).map((rec, idx) => (
                     <li key={idx} className="flex items-start gap-2">
@@ -618,6 +689,23 @@ export default function LeafDetector({ onConsultEngineer, onOpenResearchModal })
                     </li>
                   ))}
                 </ul>
+                {Array.isArray(prediction.sources) && prediction.sources.length > 0 && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-emerald-900/10 pt-2.5 text-[11px]">
+                    <span className="font-bold text-[#2D6A4F]">المراجع العلمية:</span>
+                    {prediction.sources.slice(0, 2).map((src, i) => (
+                      <a
+                        key={i}
+                        href={src}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 font-semibold text-[#1B4332] hover:underline"
+                      >
+                        <span>مرجع {i + 1}</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Quick Actions */}
@@ -665,6 +753,61 @@ export default function LeafDetector({ onConsultEngineer, onOpenResearchModal })
           )}
         </div>
       </div>
+
+      {/* Recent Diagnoses History (GET /history) */}
+      <section className="rounded-2xl border border-emerald-950/10 bg-white p-5 shadow-xs">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <History className="h-4 w-4 text-[#2D6A4F]" />
+            <h3 className="text-sm font-extrabold text-[#1B4332]">
+              سجل الفحوصات السابقة ({historyData.total})
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={loadHistory}
+            className="inline-flex items-center gap-1 rounded-lg border border-emerald-900/15 bg-[#F8F9FA] px-3 py-1 text-[11px] font-bold text-[#2D6A4F] hover:bg-[#D8F3DC]/50"
+          >
+            <RefreshCw className="h-3 w-3" />
+            <span>تحديث السجل</span>
+          </button>
+        </div>
+
+        {historyData.items.length === 0 ? (
+          <p className="rounded-xl bg-[#F8F9FA] p-4 text-center text-xs text-slate-500">
+            لا توجد فحوصات مسجلة بعد. ابدأ برفع أول صورة ورقة نبات أعلاه.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {historyData.items.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center gap-3 rounded-xl border border-slate-200/80 bg-[#F8F9FA] p-3"
+              >
+                {item.image_url && (
+                  <img
+                    src={item.image_url}
+                    alt={item.class_name_ar}
+                    className="h-14 w-14 shrink-0 rounded-lg border border-slate-200 object-cover"
+                  />
+                )}
+                <div className="min-w-0 flex-1 text-xs">
+                  <div className="truncate font-extrabold text-[#1B4332]">
+                    {item.class_name_ar}
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[#2D6A4F]">
+                    <span>{item.crop_name_ar}</span>
+                    <span>• ثقة {item.confidence}%</span>
+                  </div>
+                  <div className="mt-0.5 text-[10px] text-slate-500">
+                    {formatArabicDateTime(item.created_at)}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

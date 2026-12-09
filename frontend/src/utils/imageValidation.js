@@ -6,7 +6,7 @@
 export const MIN_IMAGE_WIDTH = 224;
 export const MIN_IMAGE_HEIGHT = 224;
 export const MIN_FILE_SIZE_BYTES = 5 * 1024; // 5 KB
-export const MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
+export const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB (matches FastAPI MAX_FILE_SIZE)
 export const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png'];
 export const ALLOWED_IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png'];
 
@@ -147,7 +147,7 @@ export function validateLeafImage(file) {
     }
 
     if (file.size > MAX_FILE_SIZE_BYTES) {
-      errors.push('حجم الصورة يتجاوز الحد الأقصى المسموح به (15 ميجابايت).');
+      errors.push('حجم الصورة يتجاوز الحد الأقصى المسموح به (5 ميجابايت).');
     }
 
     const previewUrl = URL.createObjectURL(file);

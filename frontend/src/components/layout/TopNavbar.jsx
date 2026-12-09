@@ -6,6 +6,7 @@ import {
   Microscope,
   Tractor,
   Wifi,
+  WifiOff,
   FlaskConical,
 } from 'lucide-react';
 
@@ -39,6 +40,7 @@ export default function TopNavbar({
   pageTitle,
   pageSubtitle,
   apiMode,
+  backendHealth,
   onToggleApiMode,
   onOpenMobileMenu,
 }) {
@@ -74,23 +76,35 @@ export default function TopNavbar({
 
         {/* Left side in RTL: API Mode indicator + Role Switcher */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          {/* API Mode Toggle */}
+          {/* API Mode & Live Health Toggle */}
           <button
             type="button"
             onClick={onToggleApiMode}
-            title="التبديل بين بيانات المحاكاة والاتصال المباشر بخادم FastAPI"
+            title="التبديل بين الاتصال المباشر بخادم FastAPI ووضع المحاكاة"
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
               apiMode === 'live'
-                ? 'border-emerald-300 bg-emerald-50 text-[#1B4332]'
+                ? backendHealth?.reachable
+                  ? 'border-emerald-300 bg-emerald-50 text-[#1B4332]'
+                  : 'border-rose-200 bg-rose-50 text-rose-900'
                 : 'border-amber-200 bg-amber-50/80 text-amber-900'
             }`}
           >
             {apiMode === 'live' ? (
-              <>
-                <Wifi className="h-3.5 w-3.5 text-emerald-600" />
-                <span className="hidden sm:inline">متصل بـ FastAPI</span>
-                <span className="sm:hidden">FastAPI</span>
-              </>
+              backendHealth?.reachable ? (
+                <>
+                  <Wifi className="h-3.5 w-3.5 text-emerald-600" />
+                  <span className="hidden sm:inline">
+                    متصل بـ FastAPI {backendHealth.model_loaded ? '• VGG16' : ''}
+                  </span>
+                  <span className="sm:hidden">FastAPI ✓</span>
+                </>
+              ) : (
+                <>
+                  <WifiOff className="h-3.5 w-3.5 text-rose-600" />
+                  <span className="hidden sm:inline">FastAPI غير متصل (تراجع تلقائي)</span>
+                  <span className="sm:hidden">غير متصل</span>
+                </>
+              )
             ) : (
               <>
                 <FlaskConical className="h-3.5 w-3.5 text-amber-600" />

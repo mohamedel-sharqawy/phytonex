@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { inferArabicRegion } from '../utils/imageValidation';
+import { BACKEND_CLASSES } from '../data/backendClasses';
 
 /**
  * إعدادات الاتصال بخادم FastAPI الخلفي
@@ -9,7 +10,8 @@ export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localho
 
 const STORAGE_KEY = 'phytonex_platform_state_v1';
 
-let useMockMode = (import.meta.env.VITE_USE_MOCK ?? 'true') !== 'false';
+// الوضع المباشر (FastAPI) هو الافتراضي، مع التراجع التلقائي إلى المحاكاة عند عدم توفر الخادم
+let useMockMode = import.meta.env.VITE_USE_MOCK === 'true';
 const modeListeners = new Set();
 
 export function getApiMode() {
@@ -105,225 +107,31 @@ function buildLeafSvgUri({ bg = '#EDF1CE', leaf = '#2D6A4F', vein = '#74C69D', s
 }
 
 /**
- * قاموس الفئات المرجعي (classes_index) المطابق لملف التنبؤ في FastAPI ومجلد /uploads
+ * قاموس الفئات المرجعي الـ 26 المطابق لـ backend/weights/classes.json و recommendations.json
  */
-export const CLASSES_INDEX = {
-  0: {
-    class_index: 0,
-    crop_type: 'corn',
-    class_name_en: 'Corn___Northern_Leaf_Blight',
-    class_name_ar: 'لفحة الأوراق الشمالية في الذرة',
-    severity: 'high',
-    hash_id: 'ref_corn_nlb_8f3a1c',
-    reference_file: '/uploads/ref_corn_nlb_8f3a1c.png',
-    reference_image_url: buildLeafSvgUri({ bg: '#F4F7EC', leaf: '#40916C', spot: '#7C2D12', hasSpots: true }),
-    recommendations_ar: [
-      'إزالة الأوراق السفلية المصابة بشدة وحرقها خارج الحقل للحد من انتشار الأبواغ الفطرية.',
-      'تجنب الري بالرشاشات في ساعات المساء لتقليل بقاء الرطوبة على سطح الأوراق.',
-      'استشارة المهندس الزراعي قبل تطبيق مبيد فطري مناسب مثل الأزاوكسيستروبين أو البروبيكونازول.',
-    ],
-  },
-  1: {
-    class_index: 1,
-    crop_type: 'corn',
-    class_name_en: 'Corn___Common_Rust',
-    class_name_ar: 'الصدأ الشائع في الذرة',
-    severity: 'moderate',
-    hash_id: 'ref_corn_rust_4b92d0',
-    reference_file: '/uploads/ref_corn_rust_4b92d0.png',
-    reference_image_url: buildLeafSvgUri({ bg: '#FEF3C7', leaf: '#2D6A4F', spot: '#C2410C', hasSpots: true }),
-    recommendations_ar: [
-      'مراقبة انتشار البثرات البرتقالية على كلا سطحي الورقة خلال الأيام الخمسة القادمة.',
-      'تحسين التهوية بين الخطوط وتقليل التسميد الآزوتي المفرط الذي يزيد قابلية الإصابة.',
-      'التدخل بمبيد فطري وقائي في حال تجاوزت الإصابة 15% من المجموع الخضري.',
-    ],
-  },
-  2: {
-    class_index: 2,
-    crop_type: 'corn',
-    class_name_en: 'Corn___Cercospora_Leaf_Spot',
-    class_name_ar: 'تبقع الأوراق الرمادي في الذرة',
-    severity: 'moderate',
-    hash_id: 'ref_corn_gls_1c77e2',
-    reference_file: '/uploads/ref_corn_gls_1c77e2.png',
-    reference_image_url: buildLeafSvgUri({ bg: '#EDF1CE', leaf: '#52796F', spot: '#78716C', hasSpots: true }),
-    recommendations_ar: [
-      'تطبيق دورة زراعية وعدم زراعة الذرة في نفس القطعة لموسمين متتاليين.',
-      'التأكد من تصريف المياه الزائدة وتقليل الرطوبة الأرضية حول السيقان.',
-    ],
-  },
-  3: {
-    class_index: 3,
-    crop_type: 'corn',
-    class_name_en: 'Corn___Healthy',
-    class_name_ar: 'أوراق ذرة سليمة وخالية من الأمراض',
-    severity: 'healthy',
-    hash_id: 'ref_corn_ok_90a4f1',
-    reference_file: '/uploads/ref_corn_ok_90a4f1.png',
-    reference_image_url: buildLeafSvgUri({ bg: '#D8F3DC', leaf: '#2D6A4F', hasSpots: false }),
-    recommendations_ar: [
-      'النبات في حالة صحية ممتازة؛ استمر في جدول الري والتسميد المتوازن.',
-      'يُنصح بإجراء فحص دوري كل 10 أيام للاكتشاف المبكر لأي إصابات طارئة.',
-    ],
-  },
-  4: {
-    class_index: 4,
-    crop_type: 'wheat',
-    class_name_en: 'Wheat___Yellow_Rust',
-    class_name_ar: 'الصدأ الأصفر (المخطط) في القمح',
-    severity: 'high',
-    hash_id: 'ref_wheat_yrust_5e21a9',
-    reference_file: '/uploads/ref_wheat_yrust_5e21a9.png',
-    reference_image_url: buildLeafSvgUri({ bg: '#FEF9C3', leaf: '#4D7C0F', spot: '#EAB308', hasSpots: true }),
-    recommendations_ar: [
-      'تُعد هذه الإصابة سريعة الانتشار؛ بادر بعزل البؤر المصابة ومراجعة المهندس الزراعي فوراً.',
-      'تجنب الإفراط في مياه الري أو السماد النيتروجيني في هذه المرحلة.',
-      'الاستعداد للرش العلاجي في الصباح الباكر عند سكون الرياح.',
-    ],
-  },
-  5: {
-    class_index: 5,
-    crop_type: 'wheat',
-    class_name_en: 'Wheat___Brown_Rust',
-    class_name_ar: 'الصدأ البني (صدأ الأوراق) في القمح',
-    severity: 'moderate',
-    hash_id: 'ref_wheat_brust_7a10b3',
-    reference_file: '/uploads/ref_wheat_brust_7a10b3.png',
-    reference_image_url: buildLeafSvgUri({ bg: '#F5F5DC', leaf: '#3F6212', spot: '#9A3412', hasSpots: true }),
-    recommendations_ar: [
-      'فحص الحقول المجاورة للتأكد من عدم انتقال الأبواغ بالرياح.',
-      'تعزيز التسميد البوتاسي لدعم مناعة الأوراق وجودة امتلاء الحبوب.',
-    ],
-  },
-  6: {
-    class_index: 6,
-    crop_type: 'wheat',
-    class_name_en: 'Wheat___Septoria_Leaf_Blotch',
-    class_name_ar: 'تبقع الأوراق السبتوري في القمح',
-    severity: 'moderate',
-    hash_id: 'ref_wheat_sept_2f88c4',
-    reference_file: '/uploads/ref_wheat_sept_2f88c4.png',
-    reference_image_url: buildLeafSvgUri({ bg: '#ECFCCB', leaf: '#365314', spot: '#713F12', hasSpots: true }),
-    recommendations_ar: [
-      'تنظيف الحقل من بقايا المحصول السابق وحرثها جيداً بعد الحصاد.',
-      'مراقبة الورقة العلم (Flag Leaf) بشكل خاص لأنها مسؤولة عن 70% من إنتاجية الحبوب.',
-    ],
-  },
-  7: {
-    class_index: 7,
-    crop_type: 'wheat',
-    class_name_en: 'Wheat___Healthy',
-    class_name_ar: 'أوراق قمح سليمة وبحالة ممتازة',
-    severity: 'healthy',
-    hash_id: 'ref_wheat_ok_33d1e8',
-    reference_file: '/uploads/ref_wheat_ok_33d1e8.png',
-    reference_image_url: buildLeafSvgUri({ bg: '#D8F3DC', leaf: '#1B4332', hasSpots: false }),
-    recommendations_ar: [
-      'المحصول سليم ولا توجد علامات عدوى فطرية.',
-      'حافظ على انتظام رية المحاياة وريات طرد السنابل دون تعطيش أو تغريق.',
-    ],
-  },
-  8: {
-    class_index: 8,
-    crop_type: 'potato',
-    class_name_en: 'Potato___Late_Blight',
-    class_name_ar: 'الندوة المتأخرة في البطاطس',
-    severity: 'high',
-    hash_id: 'ref_potato_late_6d44b2',
-    reference_file: '/uploads/ref_potato_late_6d44b2.png',
-    reference_image_url: buildLeafSvgUri({ bg: '#F1F5F9', leaf: '#2D6A4F', spot: '#451A03', hasSpots: true }),
-    recommendations_ar: [
-      'تنبيه عاجل: الندوة المتأخرة قد تتلف المجموع الخضري والدرنات خلال أيام في الجو الرطب.',
-      'إيقاف الري فوراً وتجفيف التربة السطحية قدر الإمكان.',
-      'تواصل فوراً مع المهندس الزراعي لوصف برنامج رش وقائي وعلاجي متعاقب.',
-    ],
-  },
-  9: {
-    class_index: 9,
-    crop_type: 'potato',
-    class_name_en: 'Potato___Early_Blight',
-    class_name_ar: 'الندوة المبكرة في البطاطس',
-    severity: 'moderate',
-    hash_id: 'ref_potato_early_9c12f7',
-    reference_file: '/uploads/ref_potato_early_9c12f7.png',
-    reference_image_url: buildLeafSvgUri({ bg: '#EDF1CE', leaf: '#40916C', spot: '#854D0E', hasSpots: true }),
-    recommendations_ar: [
-      'جمع الأوراق السفلية ذات الحلقات البنية الدائرية والتخلص منها.',
-      'رفع كفاءة التسميد المتوازن وتجنب إجهاد النبات بالعطش.',
-    ],
-  },
-  10: {
-    class_index: 10,
-    crop_type: 'potato',
-    class_name_en: 'Potato___Healthy',
-    class_name_ar: 'أوراق بطاطس سليمة',
-    severity: 'healthy',
-    hash_id: 'ref_potato_ok_0e55a1',
-    reference_file: '/uploads/ref_potato_ok_0e55a1.png',
-    reference_image_url: buildLeafSvgUri({ bg: '#D8F3DC', leaf: '#2D6A4F', hasSpots: false }),
-    recommendations_ar: [
-      'الأوراق سليمة ذات لون أخضر صحي متجانس.',
-      'استمر في الترديم الجيد حول السيقان لحماية الدرنات من الإخضرار والآفات.',
-    ],
-  },
-  11: {
-    class_index: 11,
-    crop_type: 'rice',
-    class_name_en: 'Rice___Leaf_Blast',
-    class_name_ar: 'مرض اللفحة (البيراكيولاريا) في الأرز',
-    severity: 'high',
-    hash_id: 'ref_rice_blast_1a90c5',
-    reference_file: '/uploads/ref_rice_blast_1a90c5.png',
-    reference_image_url: buildLeafSvgUri({ bg: '#ECFDF5', leaf: '#15803D', spot: '#78350F', hasSpots: true }),
-    recommendations_ar: [
-      'تجنب إضافة أي أسمدة آزوتية (يوريا) في الوقت الحالي حتى لا تشتد البقع المغزلية.',
-      'الحفاظ على غمر مائي منتظم بارتفاع مناسب وتقليل فترات الجفاف المفاجئة.',
-      'استشارة المهندس الزراعي للرش الوقائي قبل مرحلة طرد السنابل.',
-    ],
-  },
-  12: {
-    class_index: 12,
-    crop_type: 'rice',
-    class_name_en: 'Rice___Brown_Spot',
-    class_name_ar: 'التبقع البني في الأرز',
-    severity: 'moderate',
-    hash_id: 'ref_rice_brown_7b31d9',
-    reference_file: '/uploads/ref_rice_brown_7b31d9.png',
-    reference_image_url: buildLeafSvgUri({ bg: '#F7FEE7', leaf: '#2D6A4F', spot: '#92400E', hasSpots: true }),
-    recommendations_ar: [
-      'يرتبط التبقع البني غالباً بنقص البوتاسيوم أو السيليكون أو سوء الصرف.',
-      'فحص خصوبة التربة وضبط صرف المياه الدورية في الأحواض.',
-    ],
-  },
-  13: {
-    class_index: 13,
-    crop_type: 'rice',
-    class_name_en: 'Rice___Bacterial_Leaf_Blight',
-    class_name_ar: 'اللفحة البكتيرية في أوراق الأرز',
-    severity: 'high',
-    hash_id: 'ref_rice_blb_4e08a2',
-    reference_file: '/uploads/ref_rice_blb_4e08a2.png',
-    reference_image_url: buildLeafSvgUri({ bg: '#FEFCE8', leaf: '#4D7C0F', spot: '#D97706', hasSpots: true }),
-    recommendations_ar: [
-      'تصريف المياه من الحوض المصاب مؤقتاً لمنع انتقال البكتيريا إلى الأحواض المجاورة.',
-      'تطهير الأدوات الزراعية وعدم السير بين الحقول المصابة والسليمة.',
-    ],
-  },
-  14: {
-    class_index: 14,
-    crop_type: 'rice',
-    class_name_en: 'Rice___Healthy',
-    class_name_ar: 'أوراق أرز سليمة وخالية من الأمراض',
-    severity: 'healthy',
-    hash_id: 'ref_rice_ok_88b2c0',
-    reference_file: '/uploads/ref_rice_ok_88b2c0.png',
-    reference_image_url: buildLeafSvgUri({ bg: '#D8F3DC', leaf: '#2D6A4F', hasSpots: false }),
-    recommendations_ar: [
-      'النبات سليم ونموه الخضري متوازن.',
-      'تابع مستويات المياه في الأحواض والتخلص من الحشائش الضارة بانتظام.',
-    ],
-  },
-};
+export const CLASSES_INDEX = Object.entries(BACKEND_CLASSES).reduce((acc, [classKey, item]) => {
+  const isHealthy = item.severity_default === 'healthy';
+  acc[item.class_index] = {
+    class_index: item.class_index,
+    crop_type: item.crop_type,
+    crop_name_ar: item.crop_name_ar,
+    class_name_en: classKey,
+    class_name_ar: item.class_name_ar,
+    severity: item.severity_default,
+    hash_id: `ref_${classKey.toLowerCase()}`,
+    reference_file: `/uploads/ref_${classKey.toLowerCase()}.jpg`,
+    reference_image_url: buildLeafSvgUri({
+      bg: isHealthy ? '#D8F3DC' : '#F4F7EC',
+      leaf: isHealthy ? '#2D6A4F' : '#40916C',
+      spot: item.severity_default === 'high' ? '#7C2D12' : '#B45309',
+      hasSpots: !isHealthy,
+    }),
+    summary_ar: item.summary_ar,
+    recommendations_ar: item.actions_ar,
+    sources: item.sources || [],
+  };
+  return acc;
+}, {});
 
 /**
  * بيانات المستخدمين والجهات في المنصة
@@ -708,72 +516,191 @@ export function getActivePersonaForRole(role) {
 }
 
 /**
+ * 0. GET /health
+ * التحقق من جاهزية خادم FastAPI وتحميل نموذج VGG16
+ */
+export async function checkBackendHealth() {
+  try {
+    const { data } = await apiClient.get('/health', { timeout: 3500 });
+    return {
+      reachable: true,
+      status: data.status,
+      model_loaded: Boolean(data.model_loaded),
+      model_version: data.model_version || 'vgg16-1.0',
+    };
+  } catch {
+    return {
+      reachable: false,
+      status: 'offline',
+      model_loaded: false,
+      model_version: null,
+    };
+  }
+}
+
+function translateFastApiError(err) {
+  const errObj = err?.response?.data?.error;
+  if (!errObj) return null;
+  const code = errObj.code;
+  const map = {
+    INVALID_IMAGE: 'ملف الصورة غير صالح أو تالف. يُسمح فقط بصور JPG وPNG السليمة.',
+    FILE_TOO_LARGE: 'حجم الصورة يتجاوز الحد الأقصى المسموح به في الخادم (5 ميجابايت).',
+    LOW_QUALITY:
+      'الصورة منخفضة الجودة (أبعاد أصغر من 224×224 بكسل أو شديدة الاهتزاز). يرجى التقاط صورة أوضح.',
+    NOT_A_PLANT:
+      'لم يتم العثور على ورقة نبات واضحة في هذه الصورة. التقط صورة قريبة وواضحة لورقة واحدة.',
+    INTERNAL_ERROR: 'حدث خطأ داخلي في خادم تحليل الصور. يرجى المحاولة لاحقاً.',
+  };
+  return map[code] || errObj.message || 'تعذر معالجة الصورة في الخادم.';
+}
+
+function translateQualityWarning(warning) {
+  if (!warning) return null;
+  const parts = [];
+  if (warning.includes('slightly blurry')) parts.push('الصورة قد تكون مهزوزة قليلاً');
+  if (warning.includes('too dark')) parts.push('الإضاءة منخفضة');
+  if (warning.includes('overexposed')) parts.push('الإضاءة ساطعة بشكل مفرط');
+  if (parts.length === 0) return warning;
+  return `${parts.join('، ')} — قد تقل دقة التنبؤ قليلاً.`;
+}
+
+function buildAbsoluteUploadUrl(pathOrUrl) {
+  if (!pathOrUrl) return null;
+  if (pathOrUrl.startsWith('http') || pathOrUrl.startsWith('data:')) return pathOrUrl;
+  return `${API_BASE_URL}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`;
+}
+
+/**
  * 1. GET /api/v1/classes-index
  * جلب قاموس الفئات المرجعي والتوصيات العربية
  */
 export async function getClassesIndex() {
-  if (!useMockMode) {
-    try {
-      const { data } = await apiClient.get('/api/v1/classes-index');
-      return data;
-    } catch (err) {
-      console.warn('FastAPI unreachable for /classes-index, using local index fallback:', err.message);
-    }
-  }
   return CLASSES_INDEX;
 }
 
 /**
- * 2. POST /api/v1/predict
- * فحص صورة ورقة النبات وإرجاع التشخيص العربي ونسبة الثقة ومرجع الصورة
+ * 2. POST /predict (مطابق تماماً لمسار backend/app/main.py)
+ * فحص صورة ورقة النبات وإرجاع التشخيص العربي، أعلى 3 احتمالات، درجة الشدة، والتوصيات
  */
 export async function predictLeafDisease({ file, cropType, latitude, longitude, timestamp }) {
   const formData = new FormData();
   formData.append('file', file);
-  formData.append('crop_type', cropType);
-  formData.append('latitude', String(latitude));
-  formData.append('longitude', String(longitude));
-  formData.append('timestamp', timestamp);
+  // يقبل FastAPI الحقل plant_id ويخزنه في جدول diagnoses
+  formData.append('plant_id', `${cropType}|${latitude},${longitude}|${timestamp}`);
 
   if (!useMockMode) {
     try {
-      const { data } = await apiClient.post('/api/v1/predict', formData, {
+      const { data } = await apiClient.post('/predict', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      return {
-        ...data,
-        crop_type: cropType,
-        crop_name_ar: CROP_LABEL_MAP[cropType] || cropType,
-        latitude,
-        longitude,
-        timestamp,
+
+      const classMeta = BACKEND_CLASSES[data.class_name];
+      const isHealthy = data.class_name?.toLowerCase().endsWith('healthy');
+      const resolvedSeverity = isHealthy
+        ? 'healthy'
+        : data.severity || classMeta?.severity_default || 'moderate';
+
+      const confidencePct = Number((Number(data.confidence || 0) * 100).toFixed(1));
+      const top3 = (data.top3 || []).map((item) => {
+        const meta = BACKEND_CLASSES[item.class_name];
+        return {
+          class_name: item.class_name,
+          class_name_ar: meta?.class_name_ar || item.class_name,
+          confidence: Number((Number(item.confidence || 0) * 100).toFixed(1)),
+        };
+      });
+
+      const recActions =
+        data.recommendation?.actions_ar?.length > 0
+          ? data.recommendation.actions_ar
+          : classMeta?.actions_ar || [];
+
+      const recSummary =
+        data.recommendation?.summary_ar || classMeta?.summary_ar || '';
+
+      const detectedCropKey = (data.crop || '').toLowerCase();
+      const cropMismatch = Boolean(detectedCropKey && cropType && detectedCropKey !== cropType);
+      const uploadedImageUrl = buildAbsoluteUploadUrl(data.image_url);
+
+      const result = {
+        id: data.id,
+        class_index: classMeta?.class_index ?? 0,
+        class_name_ar: classMeta?.class_name_ar || `${data.crop} — ${data.disease}`,
+        class_name_en: data.class_name,
+        confidence: confidencePct,
+        is_uncertain: Boolean(data.is_uncertain),
+        top3,
+        image_hash: data.image_url?.split('/').pop()?.replace(/\.[^.]+$/, '') || `diag_${data.id}`,
+        reference_image_url: uploadedImageUrl,
+        uploaded_image_url: uploadedImageUrl,
+        heatmap_url: buildAbsoluteUploadUrl(data.heatmap_url),
+        reference_file: data.image_url,
+        summary_ar: recSummary,
+        recommendations_ar: recActions,
+        sources: data.recommendation?.sources || classMeta?.sources || [],
+        severity: resolvedSeverity,
+        quality_warning_ar: translateQualityWarning(data.quality_warning),
+        crop_type: detectedCropKey || cropType,
+        selected_crop_type: cropType,
+        crop_mismatch: cropMismatch,
+        crop_name_ar: classMeta?.crop_name_ar || CROP_LABEL_MAP[detectedCropKey] || data.crop,
+        latitude: Number(latitude),
+        longitude: Number(longitude),
+        timestamp: data.created_at || timestamp,
         source: 'live',
       };
+
+      store = {
+        ...store,
+        scanHistory: [result, ...store.scanHistory].slice(0, 15),
+      };
+      persistStore();
+
+      return result;
     } catch (err) {
-      console.warn('FastAPI /api/v1/predict error, falling back to mock prediction:', err.message);
+      // إذا استجاب الخادم برفض تحقق (400 / 413 / 422 مثل NOT_A_PLANT أو LOW_QUALITY)، نُظهر الخطأ الحقيقي للمستخدم
+      if (err?.response) {
+        const arabicError = translateFastApiError(err);
+        throw new Error(arabicError || 'تعذر تحليل الصورة في خادم FastAPI.');
+      }
+      console.warn('FastAPI unreachable for /predict, falling back to mock prediction:', err.message);
     }
   }
 
-  // محاكاة تأخير استدلال النموذج (VGG16)
-  await new Promise((r) => setTimeout(r, 950));
+  // محاكاة تأخير استدلال النموذج (VGG16) عند عدم توفر الخادم
+  await new Promise((r) => setTimeout(r, 750));
 
   const cropClasses = Object.values(CLASSES_INDEX).filter((item) => item.crop_type === cropType);
-  // اختيار حتمي يعتمد على اسم وحجم الملف لنتائج متسقة وقابلة للتجربة
   const seed = (file?.name?.length || 5) + (file?.size || 123);
   const chosen = cropClasses[seed % cropClasses.length] || Object.values(CLASSES_INDEX)[0];
-  const confidence = Number((86.5 + ((seed % 120) / 10)).toFixed(1));
+  const confidence = Math.min(98.9, Number((86.5 + ((seed % 120) / 10)).toFixed(1)));
+  const top3 = cropClasses.slice(0, 3).map((item, idx) => ({
+    class_name: item.class_name_en,
+    class_name_ar: item.class_name_ar,
+    confidence:
+      idx === 0
+        ? confidence
+        : Number(Math.max(0.5, (100 - confidence) / (idx === 1 ? 1.5 : 3.2)).toFixed(1)),
+  }));
 
   const result = {
     class_index: chosen.class_index,
     class_name_ar: chosen.class_name_ar,
     class_name_en: chosen.class_name_en,
-    confidence: Math.min(98.9, confidence),
+    confidence,
+    is_uncertain: confidence < 60,
+    top3,
     image_hash: chosen.hash_id,
     reference_image_url: chosen.reference_image_url,
     reference_file: chosen.reference_file,
+    summary_ar: chosen.summary_ar,
     recommendations_ar: chosen.recommendations_ar,
+    sources: chosen.sources || [],
     severity: chosen.severity,
+    quality_warning_ar: null,
     crop_type: cropType,
+    selected_crop_type: cropType,
+    crop_mismatch: false,
     crop_name_ar: CROP_LABEL_MAP[cropType] || cropType,
     latitude: Number(latitude),
     longitude: Number(longitude),
@@ -783,11 +710,66 @@ export async function predictLeafDisease({ file, cropType, latitude, longitude, 
 
   store = {
     ...store,
-    scanHistory: [result, ...store.scanHistory].slice(0, 10),
+    scanHistory: [result, ...store.scanHistory].slice(0, 15),
   };
   persistStore();
 
   return result;
+}
+
+/**
+ * 2b. GET /history (مطابق لمسار backend/app/main.py)
+ * جلب سجل التشخيصات المحفوظة في قاعدة SQLite على الخادم
+ */
+export async function getDiagnosisHistory(limit = 12, offset = 0) {
+  if (!useMockMode) {
+    try {
+      const { data } = await apiClient.get('/history', { params: { limit, offset } });
+      return {
+        total: data.total || 0,
+        source: 'live',
+        items: (data.items || []).map((item) => {
+          const matchedClass = Object.entries(BACKEND_CLASSES).find(
+            ([key, val]) =>
+              val.crop_type === item.crop.toLowerCase() &&
+              key.toLowerCase().includes(item.disease.toLowerCase().replace(/\s+/g, ''))
+          );
+          const isHealthy = item.disease.toLowerCase() === 'healthy';
+          return {
+            id: item.id,
+            crop: item.crop,
+            crop_name_ar: CROP_LABEL_MAP[item.crop.toLowerCase()] || item.crop,
+            disease: item.disease,
+            class_name_ar: matchedClass ? matchedClass[1].class_name_ar : `${item.crop} — ${item.disease}`,
+            confidence: Number((Number(item.confidence || 0) * 100).toFixed(1)),
+            is_uncertain: Boolean(item.is_uncertain),
+            severity: isHealthy ? 'healthy' : item.severity || 'moderate',
+            image_url: buildAbsoluteUploadUrl(item.image_url),
+            created_at: item.created_at,
+          };
+        }),
+      };
+    } catch (err) {
+      console.warn('FastAPI /history unavailable, using local scanHistory:', err.message);
+    }
+  }
+
+  return {
+    total: store.scanHistory.length,
+    source: 'mock',
+    items: store.scanHistory.map((item, idx) => ({
+      id: item.id || `local_${idx}`,
+      crop: item.crop_type,
+      crop_name_ar: item.crop_name_ar,
+      disease: item.class_name_en,
+      class_name_ar: item.class_name_ar,
+      confidence: item.confidence,
+      is_uncertain: Boolean(item.is_uncertain),
+      severity: item.severity,
+      image_url: item.uploaded_image_url || item.reference_image_url,
+      created_at: item.timestamp,
+    })),
+  };
 }
 
 export function getRecentScans() {
