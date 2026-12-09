@@ -11,7 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from . import database, model, quality, recommendations, severity
 from .plant_filter import check_is_plant
@@ -119,7 +119,7 @@ async def predict(
     try:
         image = Image.open(io.BytesIO(data))
         image.load()
-        image = image.convert("RGB")
+        image = ImageOps.exif_transpose(image).convert("RGB")
     except (UnidentifiedImageError, OSError):
         raise AppError(400, "INVALID_IMAGE", "File is not a valid image")
 

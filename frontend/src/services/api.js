@@ -732,7 +732,9 @@ export async function getDiagnosisHistory(limit = 12, offset = 0) {
           const matchedClass = Object.entries(BACKEND_CLASSES).find(
             ([key, val]) =>
               val.crop_type === item.crop.toLowerCase() &&
-              key.toLowerCase().includes(item.disease.toLowerCase().replace(/\s+/g, ''))
+              key.toLowerCase().replace(/[^a-z0-9]/g, '').includes(
+                item.disease.toLowerCase().replace(/[^a-z0-9]/g, '')
+              )
           );
           const isHealthy = item.disease.toLowerCase() === 'healthy';
           return {

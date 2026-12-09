@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -11,7 +12,7 @@ UNCERTAIN_THRESHOLD = 0.60
 IMG_SIZE = (224, 224)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-MODEL_PATH = BASE_DIR / "weights" / "crop_disease_vgg16.keras"
+MODEL_PATH = Path(os.getenv("MODEL_PATH", BASE_DIR / "weights" / "crop_disease_vgg16.keras"))
 CLASSES_PATH = BASE_DIR / "weights" / "classes.json"
 
 _model = None
@@ -20,8 +21,13 @@ _classes: list[str] = []
 
 def load_model() -> None:
     global _model, _classes
+    if not MODEL_PATH.is_file():
+        raise FileNotFoundError(
+            f"Model weights not found at {MODEL_PATH}. Put the trained .keras file there "
+            "(or set MODEL_PATH), or run with USE_MOCK_MODEL=1 to use the mock model."
+        )
     import keras
-    _model = keras.models.load_model(MODEL_PATH, compile=False)
+    _model = keras.models.load_model(str(MODEL_PATH), compile=False)
     _classes = json.loads(CLASSES_PATH.read_text(encoding="utf-8"))
     if len(_classes) != _model.output_shape[-1]:
         raise RuntimeError(
