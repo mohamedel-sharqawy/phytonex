@@ -1,0 +1,709 @@
+{
+  "Rice_BrownSpot": {
+    "reviewed": true,
+    "en": {
+      "summary": "A fungal leaf disease that causes small brown spots with grey centres. It spreads through infected seed, crop residues and wind, and is worse in nutrient-poor soil and humid conditions.",
+      "actions": [
+        "Use clean, healthy seed and resistant varieties when available.",
+        "Keep fertilization balanced, avoid nutrient shortages, and do not over-apply nitrogen.",
+        "Keep water supply steady and avoid drought stress.",
+        "Remove crop residues, volunteer rice and grassy weeds, where the fungus survives.",
+        "Ask your local agricultural extension officer before using any fungicide."
+      ]
+    },
+    "ar": {
+      "summary": "مرض فطري يسبب بقعًا بنية صغيرة بمركز رمادي على أوراق الأرز. ينتقل عن طريق البذور المصابة وبقايا المحصول والرياح، ويزداد مع نقص عناصر التربة والرطوبة العالية.",
+      "actions": [
+        "استخدم بذورًا سليمة ونظيفة وأصنافًا مقاومة إن توفرت.",
+        "حافظ على تسميد متوازن وتجنب نقص العناصر، ولا تُفرط في الأسمدة النيتروجينية.",
+        "حافظ على ري منتظم وتجنب تعرض النبات للعطش.",
+        "تخلص من بقايا المحصول والأرز المتطوع والحشائش لأن الفطر يعيش عليها.",
+        "استشر المرشد الزراعي قبل استخدام أي مبيد فطري."
+      ]
+    },
+    "sources": [
+      "https://apps.lucidcentral.org/ppp/text/web_full/entities/rice_brown_leaf_spot_427.htm",
+      "https://doi.org/10.1111/ppa.14075"
+    ]
+  },
+  "Rice_LeafBlast": {
+    "reviewed": false,
+    "en": {
+      "summary": "A serious fungal disease causing diamond-shaped spots with pale centres and dark borders on leaves. It can also attack stem nodes and the flower head. Too much nitrogen and water stress make it worse.",
+      "actions": [
+        "Plant resistant varieties; this is the main way to control it.",
+        "Split nitrogen fertilizer into two or three applications instead of one large dose.",
+        "Avoid water stress and long dry periods; keep the field flooded as much as possible.",
+        "Transplant seedlings instead of broadcasting seed, and keep spacing wide enough for air to move through the crop.",
+        "After harvest, collect and burn or bury stubble and crop residues, and do not plant next to an older crop.",
+        "Ask your local agricultural extension officer before using any fungicide."
+      ]
+    },
+    "ar": {
+      "summary": "مرض فطري خطير يسبب بقعًا على شكل معين بمركز فاتح وحواف داكنة على الأوراق، وقد يصيب عقد الساق والسنبلة. الإفراط في النيتروجين وعطش النبات يزيدان المرض.",
+      "actions": [
+        "ازرع أصنافًا مقاومة؛ هذه أهم وسيلة للتحكم في المرض.",
+        "قسّم السماد النيتروجيني على دفعتين أو ثلاث بدل إضافته مرة واحدة.",
+        "تجنب عطش النبات وفترات الجفاف الطويلة، وأبقِ الحقل مغمورًا بالماء قدر الإمكان.",
+        "اعتمد على الشتل بدل النثر، واترك مسافات كافية بين النباتات ليمر الهواء.",
+        "بعد الحصاد اجمع بقايا المحصول والقش واحرقها أو ادفنها، ولا تزرع بجوار محصول أقدم.",
+        "استشر المرشد الزراعي قبل استخدام أي مبيد فطري."
+      ]
+    },
+    "sources": [
+      "https://apps.lucidcentral.org/ppp/text/web_full/entities/rice_blast_252.htm",
+      "https://ipm.ucanr.edu/agriculture/rice/rice-blast/"
+    ]
+  },
+  "Rice_Hispa": {
+    "reviewed": false,
+    "en": {
+      "summary": "A pest (a small beetle), not a disease. It scrapes the leaf surface and tunnels inside the leaf, leaving whitish, papery streaks. Heavy attacks make the field look scorched.",
+      "actions": [
+        "Control grassy weeds in and around the field, because they host the pest.",
+        "Avoid over-fertilizing, and skip nitrogen top-dressing where attacks are heavy.",
+        "Avoid planting too densely.",
+        "Collect and destroy adult beetles with a sweep net.",
+        "Protect natural enemies such as small wasps.",
+        "Ask your local agricultural extension officer before using any insecticide."
+      ]
+    },
+    "ar": {
+      "summary": "آفة حشرية (خنفساء صغيرة) وليست مرضًا. تكشط سطح الورقة وتحفر داخلها فتترك خطوطًا بيضاء رقيقة. الإصابة الشديدة تجعل الحقل يبدو محروقًا.",
+      "actions": [
+        "تخلص من الحشائش النجيلية داخل الحقل وحوله لأنها تأوي الآفة.",
+        "تجنب الإفراط في التسميد، وأوقف التسميد النيتروجيني الإضافي عند الإصابة الشديدة.",
+        "تجنب الزراعة الكثيفة.",
+        "اجمع الخنافس البالغة بالشبكة واقتلها.",
+        "حافظ على الأعداء الطبيعية مثل الزنابير الصغيرة.",
+        "استشر المرشد الزراعي قبل استخدام أي مبيد حشري."
+      ]
+    },
+    "sources": [
+      "https://keyserver.lucidcentral.org/key-server/data/0e090d01-0209-460e-810c-0d060708030c/media/Html/Hispa.htm",
+      "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddy_m9.html"
+    ]
+  },
+  "Rice_Healthy": {
+    "reviewed": false,
+    "en": {
+      "summary": "No disease was detected in this image. Keep checking your plants regularly.",
+      "actions": [
+        "Check leaves regularly, especially after humid or rainy weather.",
+        "Keep fertilization balanced and water supply steady.",
+        "Remove weeds and old crop residues from the field.",
+        "If spots appear, take a clear photo and scan it again."
+      ]
+    },
+    "ar": {
+      "summary": "لم يتم اكتشاف مرض في هذه الصورة. استمر في فحص نباتاتك بانتظام.",
+      "actions": [
+        "افحص الأوراق بانتظام، خصوصًا بعد الطقس الرطب أو الممطر.",
+        "حافظ على تسميد متوازن وري منتظم.",
+        "أزل الحشائش وبقايا المحاصيل القديمة من الحقل.",
+        "إذا ظهرت بقع، صوّر الورقة بوضوح وافحصها مرة تانية."
+      ]
+    },
+    "sources": [
+      "https://doi.org/10.1111/ppa.14075"
+    ]
+  },
+  "Wheat_YellowRust": {
+    "reviewed": false,
+    "en": {
+      "summary": "A fungal disease that forms light yellow pustules in stripes along the leaves, and sometimes on the heads. It spreads fast in cool, moist, humid weather and can cause large losses in susceptible varieties.",
+      "actions": [
+        "Grow resistant or less susceptible varieties; this is the strongest way to limit the disease.",
+        "Destroy volunteer (self-sown) wheat between seasons, because rust can only survive on living plants.",
+        "Check your field regularly, especially in cool, wet and humid weather.",
+        "Ask your local agricultural office which varieties are still resistant in your area, because resistance can break down after a few years.",
+        "Ask your local agricultural extension officer about fungicide timing before spraying anything."
+      ]
+    },
+    "ar": {
+      "summary": "مرض فطري يسبب بثورًا صفراء فاتحة على شكل خطوط طولية على الأوراق، وأحيانًا على السنابل. ينتشر بسرعة في الطقس البارد الرطب، وقد يسبب خسائر كبيرة في الأصناف الحساسة.",
+      "actions": [
+        "ازرع أصنافًا مقاومة أو أقل حساسية؛ هذه أقوى وسيلة للحد من المرض.",
+        "تخلص من القمح المتطوع (النباتات النابتة من حبوب ساقطة) بين المواسم، لأن الصدأ يعيش على نباتات حية فقط.",
+        "افحص الحقل بانتظام، خصوصًا في الطقس البارد والرطب والممطر.",
+        "اسأل المكتب الزراعي عن الأصناف التي ما زالت مقاومة في منطقتك، لأن المقاومة قد تنهار بعد بضع سنوات.",
+        "استشر المرشد الزراعي عن توقيت المعالجة بالمبيدات قبل الرش."
+      ]
+    },
+    "sources": [
+      "https://grdc.com.au/Resources/Factsheets/2016/02/Wheat-Rust-Northern-Southern-and-Western-Regions",
+      "https://pubs.nmsu.edu/_a/A415/index.html",
+      "https://www.fao.org/newsroom/detail/Wheat-rust-diseases-remain-a-constant-but-neglected-threat/en"
+    ]
+  },
+  "Wheat_BrownRust": {
+    "reviewed": false,
+    "en": {
+      "summary": "A fungal disease (leaf rust) that forms orange-brown pustules scattered randomly over the leaves. It reduces the green leaf area and the yield.",
+      "actions": [
+        "Grow varieties with good resistance, and keep checking the field during the season.",
+        "Destroy volunteer (self-sown) wheat over summer and autumn, because rust survives on it between seasons.",
+        "Sow at the planting date recommended for your area; late sowing of susceptible varieties can help limit early infection.",
+        "Ask your local agricultural office which varieties are still resistant in your area.",
+        "Ask your local agricultural extension officer about fungicide timing before spraying anything."
+      ]
+    },
+    "ar": {
+      "summary": "مرض فطري (صدأ الأوراق) يسبب بثورًا برتقالية بنية متفرقة بشكل عشوائي على الأوراق. يقلل المساحة الخضراء للورقة والمحصول.",
+      "actions": [
+        "ازرع أصنافًا ذات مقاومة جيدة، واستمر في فحص الحقل طوال الموسم.",
+        "تخلص من القمح المتطوع في الصيف والخريف لأن الصدأ يعيش عليه بين المواسم.",
+        "ازرع في الموعد الموصى به لمنطقتك؛ تأخير زراعة الأصناف الحساسة قد يقلل الإصابة المبكرة.",
+        "اسأل المكتب الزراعي عن الأصناف التي ما زالت مقاومة في منطقتك.",
+        "استشر المرشد الزراعي عن توقيت المعالجة بالمبيدات قبل الرش."
+      ]
+    },
+    "sources": [
+      "https://ahdb.org.uk/brown-rust",
+      "https://grdc.com.au/Resources/Factsheets/2016/02/Wheat-Rust-Northern-Southern-and-Western-Regions",
+      "https://pubs.nmsu.edu/_a/A415/index.html"
+    ]
+  },
+  "Wheat_BlackRust": {
+    "reviewed": false,
+    "en": {
+      "summary": "A serious fungal disease (stem rust) that forms large reddish-brown, powdery pustules on stems, leaf sheaths, leaves and heads. It can cause severe losses and even crop failure, especially in warm, humid weather.",
+      "actions": [
+        "Grow resistant varieties; this is the most effective protection.",
+        "Destroy volunteer (self-sown) wheat well before sowing, because the fungus survives on living plants.",
+        "Check the field closely during warm, humid weather, especially after the flag leaf appears.",
+        "Report a suspected stem rust outbreak to your local agricultural office, because new strains can spread quickly by wind.",
+        "Ask your local agricultural extension officer about fungicide timing; spraying works best when the disease has just started."
+      ]
+    },
+    "ar": {
+      "summary": "مرض فطري خطير (صدأ الساق) يسبب بثورًا بنية محمرة كبيرة ومسحوقية على السيقان وأغماد الأوراق والأوراق والسنابل. قد يسبب خسائر شديدة وقد يدمر المحصول، خصوصًا في الطقس الدافئ الرطب.",
+      "actions": [
+        "ازرع أصنافًا مقاومة؛ هذه أفضل حماية.",
+        "تخلص من القمح المتطوع قبل الزراعة بوقت كاف، لأن الفطر يعيش على نباتات حية.",
+        "افحص الحقل بدقة في الطقس الدافئ الرطب، خصوصًا بعد ظهور ورقة العلم.",
+        "أبلغ المكتب الزراعي عند الاشتباه بإصابة بصدأ الساق، لأن السلالات الجديدة قد تنتشر بسرعة مع الرياح.",
+        "استشر المرشد الزراعي عن توقيت المعالجة بالمبيدات؛ الرش يكون أفضل في بداية ظهور المرض."
+      ]
+    },
+    "sources": [
+      "https://www.agric.wa.gov.au/grains-research-development/managing-stem-rust-wheat?nopaging=1",
+      "https://grdc.com.au/Resources/Factsheets/2016/02/Wheat-Rust-Northern-Southern-and-Western-Regions",
+      "https://www.fao.org/newsroom/detail/Wheat-rust-diseases-remain-a-constant-but-neglected-threat/en"
+    ]
+  },
+  "Wheat_Blast": {
+    "reviewed": false,
+    "en": {
+      "summary": "A destructive fungal disease that mainly attacks the wheat head, bleaching it and leaving small shrivelled grain or none. It thrives in warm, humid, rainy weather and can spread through infected seed.",
+      "actions": [
+        "Choose varieties with some resistance; none are fully immune.",
+        "Adjust the planting date so that flowering falls in drier, cooler weather, if your local office advises it.",
+        "Use clean seed, and do not bring seed or machinery from fields known to be infected.",
+        "Avoid excess nitrogen and rotate with crops that are not hosts.",
+        "Report a suspected outbreak to your local agricultural office, and ask your extension officer about fungicides, since they have limited effect on this disease."
+      ]
+    },
+    "ar": {
+      "summary": "مرض فطري مدمر يصيب السنبلة بشكل أساسي فيجعلها بيضاء ويترك حبوبًا صغيرة ضامرة أو لا يترك حبوبًا. ينتشر في الطقس الدافئ الرطب الممطر، وقد ينتقل عبر البذور المصابة.",
+      "actions": [
+        "اختر أصنافًا ذات مقاومة جزئية؛ لا توجد أصناف محصنة تمامًا.",
+        "عدّل موعد الزراعة ليقع الإزهار في طقس أجف وأبرد، إذا نصح بذلك المكتب الزراعي.",
+        "استخدم بذورًا نظيفة، ولا تُدخل بذورًا أو آلات من حقول معروفة بالإصابة.",
+        "تجنب الإفراط في النيتروجين وتناوب مع محاصيل ليست عائلًا للمرض.",
+        "أبلغ المكتب الزراعي عند الاشتباه بإصابة، واسأل المرشد الزراعي عن المبيدات لأن تأثيرها محدود على هذا المرض."
+      ]
+    },
+    "sources": [
+      "https://www.cimmyt.org/?p=162877",
+      "https://www.k-state.edu/wheatblast/about/whymatters/index.html",
+      "https://pmc.ncbi.nlm.nih.gov/articles/PMC8343232"
+    ]
+  },
+  "Wheat_FusariumHeadBlight": {
+    "reviewed": false,
+    "en": {
+      "summary": "A fungal disease (scab) that bleaches florets or whole heads. It infects at flowering in warm, humid weather and survives on corn and wheat residues. Infected grain can contain a toxin.",
+      "actions": [
+        "Avoid planting wheat after corn or wheat, and rotate with a crop that is not a host when possible.",
+        "Reduce or bury crop residues, because the fungus lives on them.",
+        "Choose partly resistant varieties, and stagger planting dates so all fields do not flower at the same time.",
+        "Avoid irrigating just before and during flowering, which keeps the crop humid.",
+        "Infected grain can carry a mycotoxin: ask your extension officer before using it for food or feed, and do not keep it as seed.",
+        "Ask your local agricultural extension officer about fungicide timing at flowering before spraying anything."
+      ]
+    },
+    "ar": {
+      "summary": "مرض فطري (الجرب) يبيّض الأزهار أو السنبلة كلها. يصيب النبات وقت الإزهار في الطقس الدافئ الرطب، ويعيش على بقايا الذرة والقمح. قد تحتوي الحبوب المصابة على سموم.",
+      "actions": [
+        "تجنب زراعة القمح بعد الذرة أو القمح، وتناوب مع محصول ليس عائلًا للمرض إن أمكن.",
+        "قلل بقايا المحاصيل أو ادفنها، لأن الفطر يعيش عليها.",
+        "اختر أصنافًا ذات مقاومة جزئية، ونوّع مواعيد الزراعة بين الحقول حتى لا تُزهر كلها في وقت واحد.",
+        "تجنب الري قبل الإزهار وأثناءه مباشرة لأنه يزيد رطوبة المحصول.",
+        "قد تحمل الحبوب المصابة سمومًا فطرية: اسأل المرشد الزراعي قبل استخدامها غذاءً أو علفًا، ولا تحتفظ بها كتقاوي.",
+        "استشر المرشد الزراعي عن توقيت المعالجة بالمبيدات وقت الإزهار قبل الرش."
+      ]
+    },
+    "sources": [
+      "https://www.udel.edu/academics/colleges/canr/cooperative-extension/fact-sheets/fusarium-head-blight/",
+      "https://www.alberta.ca/fusarium-head-blight-best-management-practices.aspx",
+      "https://farmdocdaily.illinois.edu/2020/03/fusarium-head-blight-in-small-grains.html"
+    ]
+  },
+  "Wheat_CommonRootRot": {
+    "reviewed": false,
+    "en": {
+      "summary": "A fungal disease of the roots and crown that causes brown to black lesions, stunted, wilted or sparsely tillering plants. It is worse in dry weather and in fields where wheat follows wheat.",
+      "actions": [
+        "Plant adapted varieties at the planting date recommended for your area; very early planting can dry out the soil.",
+        "Sow into a firm, even seedbed and cover the seed well.",
+        "Use good-quality, clean seed, and ask your extension officer whether a seed treatment is advised.",
+        "Rotate crops and avoid planting wheat after wheat or corn.",
+        "Control weeds that use up soil moisture."
+      ]
+    },
+    "ar": {
+      "summary": "مرض فطري يصيب الجذور وتاج النبات فيسبب بقعًا بنية إلى سوداء، ونباتات قصيرة وذابلة وقليلة التفريع. يزداد في الجفاف والحقول التي يتكرر فيها القمح.",
+      "actions": [
+        "ازرع أصنافًا مناسبة لمنطقتك في الموعد الموصى به؛ الزراعة المبكرة جدًا قد تجفف التربة.",
+        "ازرع في مهد بذور متماسك ومستوٍ وغطِّ البذور جيدًا.",
+        "استخدم بذورًا جيدة ونظيفة، واسأل المرشد الزراعي هل يُنصح بمعاملة البذور.",
+        "تناوب المحاصيل ولا تزرع القمح بعد القمح أو الذرة.",
+        "تخلص من الحشائش التي تستهلك رطوبة التربة."
+      ]
+    },
+    "sources": [
+      "https://cropwatch.unl.edu/plantdisease/wheat/crown-and-root-rot",
+      "https://extensionpubs.unl.edu/publication/g1998/2015/html/view",
+      "https://pmc.ncbi.nlm.nih.gov/articles/PMC7991903"
+    ]
+  },
+  "Wheat_Septoria": {
+    "reviewed": false,
+    "en": {
+      "summary": "A fungal leaf blotch disease that survives on crop residue and spreads to the new crop from it.",
+      "actions": [
+        "Rotate wheat with crops that are not hosts, so old residue can break down.",
+        "Choose resistant varieties when available.",
+        "Bury or manage old wheat residue, and control volunteer wheat.",
+        "Ask your local agricultural extension officer about fungicide timing before spraying anything."
+      ]
+    },
+    "ar": {
+      "summary": "مرض فطري يسبب تبقعًا على الأوراق، يعيش على بقايا المحصول وينتقل منها إلى المحصول الجديد.",
+      "actions": [
+        "تناوب القمح مع محاصيل ليست عائلًا للمرض ليتحلل الحطام القديم.",
+        "اختر أصنافًا مقاومة إن توفرت.",
+        "ادفن بقايا القمح القديمة أو تعامل معها، وتخلص من القمح المتطوع.",
+        "استشر المرشد الزراعي عن توقيت المعالجة بالمبيدات قبل الرش."
+      ]
+    },
+    "sources": [
+      "https://extensionpubs.unl.edu/publication/g1671/html/view"
+    ]
+  },
+  "Wheat_Tanspot": {
+    "reviewed": false,
+    "en": {
+      "summary": "Tan spot: a fungal leaf spot disease that survives on wheat residue and spreads to the new crop from it.",
+      "actions": [
+        "Rotate wheat with crops that are not hosts.",
+        "Choose resistant varieties when available.",
+        "Bury or manage old wheat residue, and control volunteer wheat.",
+        "Ask your local agricultural extension officer about seed treatment or fungicide timing before using any."
+      ]
+    },
+    "ar": {
+      "summary": "التبقع الأصفر (Tan spot): مرض فطري يسبب بقعًا على الأوراق، يعيش على بقايا القمح وينتقل منها إلى المحصول الجديد.",
+      "actions": [
+        "تناوب القمح مع محاصيل ليست عائلًا للمرض.",
+        "اختر أصنافًا مقاومة إن توفرت.",
+        "ادفن بقايا القمح القديمة أو تعامل معها، وتخلص من القمح المتطوع.",
+        "استشر المرشد الزراعي عن معاملة البذور أو توقيت المبيدات قبل استخدام أي منها."
+      ]
+    },
+    "sources": [
+      "https://extensionpubs.unl.edu/publication/g1671/html/view"
+    ]
+  },
+  "Wheat_LeafBlight": {
+    "reviewed": false,
+    "en": {
+      "summary": "Leaf blight: leaf spotting that dries and kills leaf tissue. Several fungi cause similar damage (for example spot blotch), so the exact cause should be confirmed.",
+      "actions": [
+        "Use clean, healthy seed.",
+        "Rotate crops, and bury or manage old wheat residue where the fungus survives.",
+        "Plant at the date recommended for your area, and control weeds and volunteer wheat.",
+        "Choose resistant varieties when available.",
+        "Take a sample to your local agricultural extension officer to confirm the cause before using any fungicide."
+      ]
+    },
+    "ar": {
+      "summary": "لفحة الأوراق: بقع على الأوراق تجف وتقتل نسيج الورقة. تسببها عدة فطريات متشابهة الأعراض (مثل تبقع الأوراق البنّي)، لذا يجب تأكيد السبب الدقيق.",
+      "actions": [
+        "استخدم بذورًا سليمة ونظيفة.",
+        "تناوب المحاصيل، وادفن بقايا القمح القديمة أو تعامل معها لأن الفطر يعيش عليها.",
+        "ازرع في الموعد الموصى به لمنطقتك، وتخلص من الحشائش والقمح المتطوع.",
+        "اختر أصنافًا مقاومة إن توفرت.",
+        "خذ عينة إلى المرشد الزراعي لتأكيد السبب قبل استخدام أي مبيد فطري."
+      ]
+    },
+    "sources": [
+      "https://extensionpubs.unl.edu/publication/g1671/html/view",
+      "https://webarchive.library.unt.edu/eot2008/20090116011740/http:/ohioline.osu.edu/ac-fact/pdf/0051.pdf"
+    ]
+  },
+  "Wheat_Mildew": {
+    "reviewed": false,
+    "en": {
+      "summary": "Powdery mildew: a fungal disease that forms white to grey cottony growth on leaves and stems. It is worse in dense, heavily fertilized crops and in mild, humid weather.",
+      "actions": [
+        "Grow resistant varieties when available.",
+        "Keep fertilization balanced and avoid heavy nitrogen, which makes the crop dense and more susceptible.",
+        "Avoid very dense sowing, so air can move through the crop.",
+        "Bury old wheat residue, destroy volunteer wheat and rotate crops to reduce the fungus carried over.",
+        "Ask your local agricultural extension officer before using any fungicide."
+      ]
+    },
+    "ar": {
+      "summary": "البياض الدقيقي: مرض فطري يكوّن نموًا أبيض إلى رمادي قطنيًا على الأوراق والسيقان. يزداد في المحاصيل الكثيفة كثيرة التسميد وفي الطقس المعتدل الرطب.",
+      "actions": [
+        "ازرع أصنافًا مقاومة إن توفرت.",
+        "حافظ على تسميد متوازن وتجنب الإفراط في النيتروجين لأنه يزيد كثافة المحصول وحساسيته.",
+        "تجنب الزراعة الكثيفة جدًا ليمر الهواء بين النباتات.",
+        "ادفن بقايا القمح القديمة وتخلص من القمح المتطوع وتناوب المحاصيل لتقليل بقاء الفطر.",
+        "استشر المرشد الزراعي قبل استخدام أي مبيد فطري."
+      ]
+    },
+    "sources": [
+      "https://extensionpubs.unl.edu/publication/g1997/2010/html/view",
+      "https://ohioline.osu.edu/factsheet/plpath-cer-11",
+      "https://pddc.wisc.edu/2015/08/14/powdery-mildew-of-wheat/"
+    ]
+  },
+  "Wheat_Smut": {
+    "reviewed": false,
+    "en": {
+      "summary": "A seed-borne fungal disease (loose smut or common bunt) where grain is replaced by black spore masses; bunted grain has a fishy smell. It cannot be treated once the heads appear, so prevention through clean seed is the key.",
+      "actions": [
+        "Plant certified, disease-free seed every season.",
+        "Do not keep grain from a smutted field to use as seed.",
+        "Ask your local agricultural extension officer about seed treatment before planting; for loose smut only certain (systemic) treatments work.",
+        "Clean planting and harvesting equipment before moving it to another field.",
+        "Choose resistant varieties when available, and rotate away from wheat if common bunt appeared."
+      ]
+    },
+    "ar": {
+      "summary": "مرض فطري ينتقل عبر البذور (التفحم السائب أو التفحم المغطى) تتحول فيه الحبوب إلى كتل سوداء من الجراثيم، وللحبوب المصابة رائحة سمك. لا يمكن علاجه بعد ظهور السنابل، فالوقاية بالبذور النظيفة هي الأساس.",
+      "actions": [
+        "ازرع بذورًا معتمدة وخالية من الأمراض كل موسم.",
+        "لا تحتفظ بحبوب من حقل مصاب بالتفحم لتستخدمها تقاوي.",
+        "اسأل المرشد الزراعي عن معاملة البذور قبل الزراعة؛ في التفحم السائب تنجح أنواع معينة فقط (الجهازية).",
+        "نظّف آلات الزراعة والحصاد قبل نقلها إلى حقل آخر.",
+        "اختر أصنافًا مقاومة إن توفرت، وغيّر المحصول إذا ظهر التفحم المغطى."
+      ]
+    },
+    "sources": [
+      "https://extensionpubs.unl.edu/publication/g1978/2009/html/view",
+      "https://cropwatch.unl.edu/loose-smut-found-wheat-fields",
+      "https://cropwatch.unl.edu/importance-wheat-seed-treatments"
+    ]
+  },
+  "Wheat_Aphid": {
+    "reviewed": false,
+    "en": {
+      "summary": "A pest, not a disease: small sap-sucking insects on leaves and stems. They can weaken young plants and can also spread viruses such as barley yellow dwarf.",
+      "actions": [
+        "Check stems and the underside of leaves regularly, and keep a count before deciding to spray.",
+        "Natural enemies such as lady beetles often keep aphids under control; avoid unnecessary spraying that kills them.",
+        "Treat only if numbers pass the threshold used in your area; ask your extension officer for it, because it differs by region and crop stage.",
+        "Control volunteer wheat and grassy weeds that host aphids and viruses.",
+        "Ask your local agricultural extension officer before using any insecticide."
+      ]
+    },
+    "ar": {
+      "summary": "آفة حشرية وليست مرضًا: حشرات صغيرة تمتص عصارة الأوراق والسيقان. قد تضعف النباتات الصغيرة وقد تنقل فيروسات مثل فيروس تقزم الشعير الأصفر.",
+      "actions": [
+        "افحص السيقان وأسفل الأوراق بانتظام، وقدّر أعداد المن قبل أن تقرر الرش.",
+        "كثيرًا ما تُبقي الأعداء الطبيعية مثل أبو العيد المن تحت السيطرة؛ تجنب الرش غير الضروري الذي يقتلها.",
+        "عالج فقط إذا تجاوزت الأعداد الحد المعتمد في منطقتك؛ اسأل المرشد الزراعي عنه لأنه يختلف حسب المنطقة ومرحلة المحصول.",
+        "تخلص من القمح المتطوع والحشائش النجيلية التي تأوي المن والفيروسات.",
+        "استشر المرشد الزراعي قبل استخدام أي مبيد حشري."
+      ]
+    },
+    "sources": [
+      "https://gov.mb.ca/agriculture/crops/insects/aphids-on-cereals.html",
+      "https://agcrops.osu.edu/newsletter/corn-newsletter/2026-14/aphids-wheat",
+      "https://www.ndsu.edu/agriculture/ag-hub/ag-topics/crop-production/diseases-pests-and-weeds/plant-insects/scouting-cereal-aphids"
+    ]
+  },
+  "Wheat_Mite": {
+    "reviewed": false,
+    "en": {
+      "summary": "A pest, not a disease. The wheat curl mite is tiny, lives only on green plants and spreads viruses (such as wheat streak mosaic) that cause yellow streaking, curling and stunting. Once a plant has the virus it cannot be cured, so prevention is the key.",
+      "actions": [
+        "Destroy volunteer (self-sown) wheat and grassy weeds, and make sure they are dead for at least two weeks before the new wheat comes up.",
+        "Avoid planting new wheat next to crops or grasses that can host the mite, such as corn.",
+        "Keep fields free of green plants between harvest and sowing, because the mite cannot survive without them.",
+        "If you see yellow streaking or curled leaves, take a sample to your local agricultural extension officer to confirm the cause."
+      ]
+    },
+    "ar": {
+      "summary": "آفة وليست مرضًا. حلم تجعد القمح صغير جدًا ويعيش على النباتات الخضراء فقط، وينقل فيروسات (مثل فيروس تخطط القمح) تسبب اصفرارًا وتخططًا والتفافًا وقصرًا في النباتات. لا يمكن علاج النبات بعد إصابته بالفيروس، فالوقاية هي الأساس.",
+      "actions": [
+        "تخلص من القمح المتطوع والحشائش النجيلية، وتأكد أنها ميتة قبل ظهور القمح الجديد بأسبوعين على الأقل.",
+        "تجنب زراعة القمح الجديد بجوار محاصيل أو حشائش تأوي الحلم مثل الذرة.",
+        "أبقِ الحقول خالية من النباتات الخضراء بين الحصاد والزراعة، لأن الحلم لا يعيش بدونها.",
+        "إذا ظهر اصفرار وتخطط أو التفاف في الأوراق، خذ عينة إلى المرشد الزراعي لتأكيد السبب."
+      ]
+    },
+    "sources": [
+      "https://cropwatch.unl.edu/control-pre-harvest-volunteer-wheat-critical-virus-management",
+      "https://extensionpubs.unl.edu/publication/ec1871/2008",
+      "https://cropwatch.unl.edu/2017/control-volunteer-green-bridge"
+    ]
+  },
+  "Wheat_Stemfly": {
+    "reviewed": false,
+    "en": {
+      "summary": "A pest, not a disease. Stem fly larvae feed inside the stem, which kills the top of the stem and leaves white, empty heads on plants that are otherwise still green.",
+      "actions": [
+        "Control grassy weeds and volunteer cereals, which let the pest build up.",
+        "Rotate wheat with crops that are not hosts.",
+        "Sow at the planting date recommended for your area.",
+        "Natural enemies (small parasitic wasps) help keep the pest low, so avoid unnecessary spraying.",
+        "White heads can also come from root rot or drought: check the stem and roots, and ask your local agricultural extension officer to confirm the cause."
+      ]
+    },
+    "ar": {
+      "summary": "آفة وليست مرضًا. تتغذى يرقات ذبابة الساق داخل الساق فتقتل الجزء العلوي منه، وتترك سنابل بيضاء فارغة على نباتات ما زالت خضراء.",
+      "actions": [
+        "تخلص من الحشائش النجيلية والحبوب المتطوعة التي تساعد الآفة على التكاثر.",
+        "تناوب القمح مع محاصيل ليست عائلًا للآفة.",
+        "ازرع في الموعد الموصى به لمنطقتك.",
+        "تساعد الأعداء الطبيعية (الزنابير الطفيلية الصغيرة) في إبقاء الآفة قليلة، فتجنب الرش غير الضروري.",
+        "قد تظهر السنابل البيضاء أيضًا بسبب عفن الجذور أو الجفاف: افحص الساق والجذور واطلب من المرشد الزراعي تأكيد السبب."
+      ]
+    },
+    "sources": [
+      "https://gov.mb.ca/agriculture/crops/insects/pubs/wheat-stem-maggot-factsheet-revised-february2023.pdf",
+      "https://wiki.bugwood.org/HPIPM:Wheat_Stem_Maggot"
+    ]
+  },
+  "Wheat_Healthy": {
+    "reviewed": false,
+    "en": {
+      "summary": "No disease was detected in this image. Keep checking your plants regularly.",
+      "actions": [
+        "Check leaves regularly, especially in humid or rainy weather.",
+        "Keep fertilization balanced and avoid heavy nitrogen.",
+        "Destroy volunteer wheat and weeds, and rotate crops.",
+        "Use clean, certified seed each season.",
+        "If spots or yellowing appear, take a clear photo and scan it again."
+      ]
+    },
+    "ar": {
+      "summary": "لم يتم اكتشاف مرض في هذه الصورة. استمر في فحص نباتاتك بانتظام.",
+      "actions": [
+        "افحص الأوراق بانتظام، خصوصًا في الطقس الرطب أو الممطر.",
+        "حافظ على تسميد متوازن وتجنب الإفراط في النيتروجين.",
+        "تخلص من القمح المتطوع والحشائش، وتناوب المحاصيل.",
+        "استخدم بذورًا نظيفة ومعتمدة كل موسم.",
+        "إذا ظهرت بقع أو اصفرار، صوّر الورقة بوضوح وافحصها مرة تانية."
+      ]
+    },
+    "sources": [
+      "https://cropwatch.unl.edu/2017/risk-factors-and-management-recommendations-wheat-diseases-nebraska"
+    ]
+  },
+  "Corn___Common_Rust": {
+    "reviewed": false,
+    "en": {
+      "summary": "A fungal disease that forms rust-coloured to dark brown, elongated pustules on both sides of the leaves. It is worst in cool, humid, dewy weather, and it rarely causes big losses in resistant commercial hybrids.",
+      "actions": [
+        "Plant resistant hybrids when available; this is the best protection.",
+        "Check leaves regularly, especially in cool, humid weather; young leaves are the most susceptible.",
+        "Plant at the date recommended for your area, because late-planted corn is more exposed to rust.",
+        "Ask your local agricultural extension officer about fungicide timing before spraying anything; early treatment works better than late treatment."
+      ]
+    },
+    "ar": {
+      "summary": "مرض فطري يسبب بثورًا طولية بلون الصدأ إلى البني الداكن على وجهي الورقة. يزداد في الطقس البارد الرطب مع الندى، ونادرًا ما يسبب خسائر كبيرة في الهجن المقاومة.",
+      "actions": [
+        "ازرع هجنًا مقاومة إن توفرت؛ هذه أفضل حماية.",
+        "افحص الأوراق بانتظام، خصوصًا في الطقس البارد الرطب؛ الأوراق الصغيرة هي الأكثر حساسية.",
+        "ازرع في الموعد الموصى به لمنطقتك، لأن الذرة المتأخرة الزراعة أكثر عرضة للصدأ.",
+        "استشر المرشد الزراعي عن توقيت المعالجة بالمبيدات قبل الرش؛ المعالجة المبكرة تعمل أفضل من المتأخرة."
+      ]
+    },
+    "sources": [
+      "https://extension.umn.edu/agriculture/crop-production/corn/common-rust-on-corn",
+      "https://crops.extension.iastate.edu/common-rust",
+      "https://content.ces.ncsu.edu/corn-rusts-common-and-southern-rust"
+    ]
+  },
+  "Corn___Gray_Leaf_Spot": {
+    "reviewed": false,
+    "en": {
+      "summary": "A fungal leaf disease that starts as small brown spots on the lower leaves and grows into tan-grey rectangular lesions between the veins. It is favoured by warm, humid weather, and the fungus survives on old corn residue, so it is worst where corn follows corn.",
+      "actions": [
+        "Plant tolerant or resistant hybrids; this is the best option.",
+        "Rotate away from corn for at least one year (two years in fields with a history of the disease).",
+        "Bury or break down old corn residue, and avoid planting corn after corn.",
+        "Plant on time, and avoid keeping the leaves wet for long periods when you irrigate.",
+        "Ask your local agricultural extension officer about fungicide timing before spraying anything."
+      ]
+    },
+    "ar": {
+      "summary": "مرض فطري يبدأ ببقع بنية صغيرة على الأوراق السفلية ثم يتحول إلى بقع مستطيلة بلون رمادي مائل للبني بين العروق. يزداد في الطقس الدافئ الرطب، ويعيش الفطر على بقايا الذرة القديمة، لذلك يشتد في الحقول التي تتكرر فيها زراعة الذرة.",
+      "actions": [
+        "ازرع هجنًا متحملة أو مقاومة؛ هذا أفضل خيار.",
+        "غيّر المحصول وابتعد عن الذرة سنة على الأقل (سنتين في الحقول التي أصيبت من قبل).",
+        "ادفن بقايا الذرة القديمة أو دعها تتحلل، ولا تزرع الذرة بعد الذرة.",
+        "ازرع في الموعد المناسب، وتجنب إبقاء الأوراق مبللة لفترات طويلة عند الري.",
+        "استشر المرشد الزراعي عن توقيت المعالجة بالمبيدات قبل الرش."
+      ]
+    },
+    "sources": [
+      "https://cropwatch.unl.edu/plant-disease/corn/gray-leaf-spot/",
+      "https://extension.umn.edu/agriculture/crop-production/corn/gray-leaf-spot-on-corn",
+      "https://extension.purdue.edu/extmedia/BP/BP-56.html"
+    ]
+  },
+  "Corn___Northern_Leaf_Blight": {
+    "reviewed": false,
+    "en": {
+      "summary": "A fungal disease that forms long, cigar-shaped grey-green to tan lesions (1 to 6 inches) starting on the lower leaves. It favours moderate temperatures and long wet periods, survives on old corn residue, and does the most harm when it starts before silking.",
+      "actions": [
+        "Plant resistant hybrids, especially in fields with a history of the disease.",
+        "Rotate away from corn for one to two years, and bury or break down old corn residue.",
+        "Check fields regularly, especially corn after corn, from before silking onwards.",
+        "Ask your local agricultural extension officer about fungicide timing before spraying anything."
+      ]
+    },
+    "ar": {
+      "summary": "مرض فطري يسبب بقعًا طويلة على شكل سيجار بلون رمادي مخضر إلى بني فاتح (من 2.5 إلى 15 سم) تبدأ على الأوراق السفلية. يزداد في درجات الحرارة المعتدلة وفترات الرطوبة الطويلة، ويعيش على بقايا الذرة القديمة، وضرره أكبر إذا بدأ قبل ظهور الحرير.",
+      "actions": [
+        "ازرع هجنًا مقاومة، خصوصًا في الحقول التي أصيبت من قبل.",
+        "غيّر المحصول وابتعد عن الذرة سنة إلى سنتين، وادفن بقايا الذرة القديمة أو دعها تتحلل.",
+        "افحص الحقول بانتظام، خصوصًا الذرة بعد الذرة، من قبل ظهور الحرير وما بعده.",
+        "استشر المرشد الزراعي عن توقيت المعالجة بالمبيدات قبل الرش."
+      ]
+    },
+    "sources": [
+      "https://extension.umn.edu/agriculture/crop-production/corn/northern-corn-leaf-blight",
+      "https://www.umass.edu/agriculture-food-environment/vegetable/fact-sheets/corn-northern-corn-leaf-blight",
+      "https://crops.extension.iastate.edu/cropnews/2014/07/northern-leaf-blight-prevalent-iowa",
+      "https://extension.sdstate.edu/northern-corn-leaf-blight-developing-corn"
+    ]
+  },
+  "Corn___Healthy": {
+    "reviewed": false,
+    "en": {
+      "summary": "No disease was detected in this image. Keep checking your plants regularly.",
+      "actions": [
+        "Check leaves regularly, especially in humid or rainy weather.",
+        "Plant resistant or tolerant hybrids and rotate crops when possible.",
+        "Bury or break down old corn residue.",
+        "If spots or lesions appear, take a clear photo and scan it again."
+      ]
+    },
+    "ar": {
+      "summary": "لم يتم اكتشاف مرض في هذه الصورة. استمر في فحص نباتاتك بانتظام.",
+      "actions": [
+        "افحص الأوراق بانتظام، خصوصًا في الطقس الرطب أو الممطر.",
+        "ازرع هجنًا مقاومة أو متحملة وتناوب المحاصيل إن أمكن.",
+        "ادفن بقايا الذرة القديمة أو دعها تتحلل.",
+        "إذا ظهرت بقع أو تقرحات، صوّر الورقة بوضوح وافحصها مرة تانية."
+      ]
+    },
+    "sources": [
+      "https://content.ces.ncsu.edu/major-corn-diseases-in-north-carolina"
+    ]
+  },
+  "Potato___Early_Blight": {
+    "reviewed": false,
+    "en": {
+      "summary": "A fungal disease that causes dark brown spots with rings like a target on the oldest leaves first. Leaves turn yellow and drop, and tubers can get dry, corky rot. It is worse on stressed plants and survives on old plant debris, in soil and on tubers.",
+      "actions": [
+        "Keep plants healthy with balanced fertilizer and steady irrigation; both too much and too little nitrogen make the disease worse.",
+        "Rotate with crops that are not hosts, such as grains or legumes, and do not follow potato with tomato or eggplant.",
+        "Choose later-maturing varieties when possible, because early-maturing varieties are more susceptible.",
+        "Remove and destroy infected plant debris, volunteer potatoes and weeds.",
+        "Ask your local agricultural extension officer about fungicide timing before spraying anything."
+      ]
+    },
+    "ar": {
+      "summary": "مرض فطري يسبب بقعًا بنية داكنة بحلقات تشبه الهدف تبدأ على الأوراق الأقدم. تصفر الأوراق وتسقط، وقد تصاب الدرنات بعفن جاف فلّيني. يزداد في النباتات المجهدة، ويعيش على بقايا النباتات القديمة وفي التربة وعلى الدرنات.",
+      "actions": [
+        "حافظ على صحة النباتات بتسميد متوازن وري منتظم؛ زيادة النيتروجين أو نقصه كلاهما يزيد المرض.",
+        "تناوب مع محاصيل ليست عائلًا للمرض مثل الحبوب أو البقوليات، ولا تزرع الطماطم أو الباذنجان بعد البطاطس.",
+        "اختر أصنافًا متأخرة النضج إن أمكن، لأن الأصناف المبكرة أكثر حساسية.",
+        "أزل بقايا النباتات المصابة والبطاطس المتطوعة والحشائش وتخلص منها.",
+        "استشر المرشد الزراعي عن توقيت المعالجة بالمبيدات قبل الرش."
+      ]
+    },
+    "sources": [
+      "https://ipm.ucanr.edu/agriculture/potato/early-blight/",
+      "https://www.ndsu.edu/agriculture/ag-hub/publications/early-blight-potato",
+      "https://ephytia.inra.fr/en/C/21172/Potato-Control",
+      "https://www.growingproduce.com/?p=175646"
+    ]
+  },
+  "Potato___Late_Blight": {
+    "reviewed": false,
+    "en": {
+      "summary": "A very destructive disease that can destroy whole potato fields within days in cool, wet weather. It survives in infected seed tubers, cull piles and volunteer plants, and spreads by wind-blown spores. Prevention is much more effective than treatment.",
+      "actions": [
+        "Plant certified, disease-free seed tubers, and discard any suspicious tubers or seed pieces.",
+        "Destroy cull piles, volunteer potatoes and nightshade weeds, where the disease survives.",
+        "Scout your field often, especially low, damp and shaded spots, and remove infected plants as soon as you find them.",
+        "Avoid frequent or night-time irrigation, which keeps the leaves wet.",
+        "Tell your neighbours who grow potatoes or tomatoes, because the disease spreads between fields.",
+        "Contact your local agricultural extension officer as soon as you suspect late blight, to confirm it and plan protection."
+      ]
+    },
+    "ar": {
+      "summary": "مرض مدمر جدًا قد يقضي على حقول بطاطس كاملة خلال أيام في الطقس البارد الممطر. يعيش في الدرنات المصابة المستخدمة تقاويَ وفي أكوام الدرنات المرفوضة وفي النباتات المتطوعة، وينتشر بجراثيم تحملها الرياح. الوقاية أنجح بكثير من العلاج.",
+      "actions": [
+        "ازرع درنات تقاوٍ معتمدة وخالية من المرض، واستبعد أي درنات أو قطع مشتبه فيها.",
+        "تخلص من أكوام الدرنات المرفوضة والبطاطس المتطوعة وحشائش الباذنجانيات التي يعيش عليها المرض.",
+        "افحص حقلك كثيرًا، خصوصًا الأماكن المنخفضة الرطبة والمظللة، وأزل النباتات المصابة فور اكتشافها.",
+        "تجنب الري المتكرر أو الليلي لأنه يُبقي الأوراق مبللة.",
+        "أخبر جيرانك الذين يزرعون البطاطس أو الطماطم، لأن المرض ينتشر بين الحقول.",
+        "تواصل مع المرشد الزراعي فور الاشتباه في اللفحة المتأخرة لتأكيدها ووضع خطة الحماية."
+      ]
+    },
+    "sources": [
+      "https://gov.mb.ca/agriculture/crops/plant-diseases/print,late-blight-potatoes.html",
+      "https://www.ndsu.edu/agriculture/extension/publications/late-blight-potato",
+      "https://extension.umn.edu/diseases/late-blight",
+      "https://www.umass.edu/agriculture-food-environment/vegetable/fact-sheets/solanaceous-late-blight"
+    ]
+  },
+  "Potato___Healthy": {
+    "reviewed": false,
+    "en": {
+      "summary": "No disease was detected in this image. Keep checking your plants regularly.",
+      "actions": [
+        "Check leaves regularly, especially in cool, wet or humid weather.",
+        "Keep fertilization balanced and irrigation steady.",
+        "Plant certified, disease-free seed tubers, and destroy volunteer potatoes and cull piles.",
+        "If spots appear, take a clear photo and scan it again."
+      ]
+    },
+    "ar": {
+      "summary": "لم يتم اكتشاف مرض في هذه الصورة. استمر في فحص نباتاتك بانتظام.",
+      "actions": [
+        "افحص الأوراق بانتظام، خصوصًا في الطقس البارد الممطر أو الرطب.",
+        "حافظ على تسميد متوازن وري منتظم.",
+        "ازرع درنات تقاوٍ معتمدة وخالية من المرض، وتخلص من البطاطس المتطوعة وأكوام الدرنات المرفوضة.",
+        "إذا ظهرت بقع، صوّر الورقة بوضوح وافحصها مرة تانية."
+      ]
+    },
+    "sources": [
+      "https://gov.mb.ca/agriculture/crops/plant-diseases/print,late-blight-potatoes.html",
+      "https://ipm.ucanr.edu/agriculture/potato/early-blight/"
+    ]
+  }
+}
