@@ -7,3 +7,5 @@ opencv-python-headless
 numpy
 pytest
 httpx
+keras
+tensorflow
