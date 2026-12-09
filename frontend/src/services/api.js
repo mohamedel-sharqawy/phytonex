@@ -83,7 +83,7 @@ export const CROP_LABEL_MAP = CROPS.reduce((acc, crop) => {
 /**
  * مولد صور مرجعية توضيحية للأوراق (للعرض المرجعي السريع في وضع المحاكاة)
  */
-function buildLeafSvgUri({ bg = '#EDF1CE', leaf = '#2D6A4F', vein = '#74C69D', spot = '#92400E', hasSpots = true }) {
+export function buildLeafSvgUri({ bg = '#EDF1CE', leaf = '#2D6A4F', vein = '#74C69D', spot = '#92400E', hasSpots = true }) {
   const spotsMarkup = hasSpots
     ? `
       <ellipse cx="105" cy="95" rx="14" ry="9" fill="${spot}" opacity="0.85" />
@@ -547,6 +547,8 @@ function translateFastApiError(err) {
     FILE_TOO_LARGE: 'حجم الصورة يتجاوز الحد الأقصى المسموح به في الخادم (5 ميجابايت).',
     LOW_QUALITY:
       'الصورة منخفضة الجودة (أبعاد أصغر من 224×224 بكسل أو شديدة الاهتزاز). يرجى التقاط صورة أوضح.',
+    CONSENT_REQUIRED: 'يجب الموافقة على بنود الخصوصية قبل المساهمة.',
+    INVALID_CROP: 'نوع المحصول غير مدعوم.',
     NOT_A_PLANT:
       'لم يتم العثور على ورقة نبات واضحة في هذه الصورة. التقط صورة قريبة وواضحة لورقة واحدة.',
     INTERNAL_ERROR: 'حدث خطأ داخلي في خادم تحليل الصور. يرجى المحاولة لاحقاً.',
@@ -779,6 +781,23 @@ export function getRecentScans() {
 }
 
 /**
+ * تحويل سجل عينة بحثية قادم من الخادم إلى الشكل الذي تعرضه الواجهة
+ */
+function normalizeResearchRecord(item) {
+  const cropKey = String(item.crop_type || '').toLowerCase();
+  return {
+    ...item,
+    publisher: 'مُساهم مجهول',
+    crop_type: cropKey,
+    crop_name_ar: item.crop_name_ar || CROP_LABEL_MAP[cropKey] || cropKey,
+    predicted_class_ar: item.predicted_class_ar || 'عينة حقلية قيد المراجعة البحثية',
+    region_ar: item.region_ar || inferArabicRegion(item.latitude, item.longitude),
+    image_url: buildAbsoluteUploadUrl(item.image_url),
+    download_url: item.download_url ? buildAbsoluteUploadUrl(item.download_url) : null,
+  };
+}
+
+/**
  * 3. POST /api/v1/research/contribute
  * مساهمة مجهولة الهوية تماماً بالصورة والبيانات الجغرافية في قاعدة البيانات البحثية
  * ملاحظة أمنية: يتم تجريد الطلب من أي معرّف أو اسم مستخدم قبل الإرسال
@@ -808,9 +827,13 @@ export async function contributeResearchData({
       const { data } = await apiClient.post('/api/v1/research/contribute', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      return data;
+      return { ...data, record: data.record ? normalizeResearchRecord(data.record) : data.record };
     } catch (err) {
-      console.warn('FastAPI /research/contribute error, saving anonymized record locally:', err.message);
+      // رفض صريح من الخادم (جودة منخفضة، صورة تالفة...) يُعرض للمستخدم ولا يُحفظ محلياً
+      if (err?.response) {
+        throw new Error(translateFastApiError(err) || 'تعذر قبول المساهمة البحثية.');
+      }
+      console.warn('FastAPI /research/contribute unreachable, saving anonymized record locally:', err.message);
     }
   }
 
@@ -859,8 +882,10 @@ export async function getResearchDataset(filters = {}) {
 
   if (!useMockMode) {
     try {
-      const { data } = await apiClient.get('/api/v1/research/dataset', { params: filters });
-      records = Array.isArray(data) ? data : data.items || [];
+      const { data } = await apiClient.get('/api/v1/research/dataset', {
+        params: { crop_type: filters.crop_type },
+      });
+      records = (Array.isArray(data) ? data : data.items || []).map(normalizeResearchRecord);
     } catch (err) {
       console.warn('FastAPI /research/dataset fallback:', err.message);
     }

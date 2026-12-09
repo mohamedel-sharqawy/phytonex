@@ -25,6 +25,7 @@ import {
 } from '../../services/api';
 import {
   validateLeafImage,
+  fileToThumbnailDataUrl,
   formatArabicDateTime,
   inferArabicRegion,
 } from '../../utils/imageValidation';
@@ -152,9 +153,10 @@ export default function LeafDetector({ onConsultEngineer, onOpenResearchModal })
         longitude: geoState.longitude,
         timestamp: capturedTimestamp || new Date().toISOString(),
       });
+      const persistentPreview = await fileToThumbnailDataUrl(selectedFile, 640).catch(() => null);
       setPrediction({
         ...result,
-        imagePreviewUrl: validation.previewUrl,
+        imagePreviewUrl: persistentPreview || validation.previewUrl,
       });
       await loadHistory();
     } catch (err) {

@@ -11,8 +11,17 @@ import {
   CheckCircle2,
   X,
 } from 'lucide-react';
-import { CROPS, getResearchDataset, subscribeStore } from '../../services/api';
-import { formatArabicDateTime } from '../../utils/imageValidation';
+import { CROPS, getResearchDataset, subscribeStore, buildLeafSvgUri } from '../../services/api';
+import { formatArabicDateTime, downloadImage } from '../../utils/imageValidation';
+
+const FALLBACK_IMG = buildLeafSvgUri({ bg: '#F1F5F9', leaf: '#94A3B8', vein: '#CBD5E1', hasSpots: false });
+
+const onImgError = (e) => {
+  if (e.currentTarget.src !== FALLBACK_IMG) {
+    e.currentTarget.onerror = null;
+    e.currentTarget.src = FALLBACK_IMG;
+  }
+};
 
 export default function DatasetGallery() {
   const [records, setRecords] = useState([]);
@@ -20,6 +29,19 @@ export default function DatasetGallery() {
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState('gallery'); // gallery | table
   const [inspectedItem, setInspectedItem] = useState(null);
+  const [downloadingId, setDownloadingId] = useState(null);
+
+  const handleDownload = async (item, e) => {
+    if (e) e.stopPropagation();
+    setDownloadingId(item.id);
+    try {
+      await downloadImage(item.download_url || item.image_url, `phytonex_${item.crop_type}_${item.image_hash}`);
+    } catch (err) {
+      console.warn('download failed', err);
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   const loadDataset = async () => {
     const data = await getResearchDataset({
@@ -180,8 +202,19 @@ export default function DatasetGallery() {
                 <img
                   src={item.image_url}
                   alt={item.crop_name_ar}
+                  onError={onImgError}
                   className="h-full w-full object-cover"
                 />
+                <button
+                  type="button"
+                  onClick={(e) => handleDownload(item, e)}
+                  disabled={downloadingId === item.id}
+                  title="تنزيل الصورة"
+                  className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-extrabold text-[#1B4332] shadow hover:bg-white disabled:opacity-60"
+                >
+                  <Download className="h-3 w-3" />
+                  تنزيل
+                </button>
                 <span className="absolute right-3 top-3 rounded-full bg-[#1B4332]/90 px-2.5 py-1 text-[10px] font-extrabold text-white">
                   {item.crop_name_ar}
                 </span>
@@ -235,6 +268,7 @@ export default function DatasetGallery() {
                 <th className="px-4 py-3 font-extrabold">الجودة</th>
                 <th className="px-4 py-3 font-extrabold">التوقيت</th>
                 <th className="px-4 py-3 font-extrabold">معرّف Hash</th>
+                <th className="px-4 py-3 font-extrabold">تنزيل</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -248,6 +282,7 @@ export default function DatasetGallery() {
                     <img
                       src={item.image_url}
                       alt={item.crop_name_ar}
+                      onError={onImgError}
                       className="h-10 w-10 rounded-lg border border-slate-200 object-cover"
                     />
                   </td>
@@ -273,6 +308,17 @@ export default function DatasetGallery() {
                   </td>
                   <td className="px-4 py-3 font-mono text-[11px] text-slate-500" dir="ltr">
                     {item.image_hash}
+                  </td>
+                  <td className="px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={(e) => handleDownload(item, e)}
+                      disabled={downloadingId === item.id}
+                      title="تنزيل الصورة"
+                      className="rounded-lg p-1.5 text-[#2D6A4F] hover:bg-[#D8F3DC] disabled:opacity-60"
+                    >
+                      <Download className="h-4 w-4" />
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -301,8 +347,19 @@ export default function DatasetGallery() {
             <img
               src={inspectedItem.image_url}
               alt={inspectedItem.crop_name_ar}
+              onError={onImgError}
               className="mb-4 h-56 w-full rounded-2xl border border-slate-200 bg-[#F8F9FA] object-contain"
             />
+
+            <button
+              type="button"
+              onClick={() => handleDownload(inspectedItem)}
+              disabled={downloadingId === inspectedItem.id}
+              className="mb-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#1B4332] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#2D6A4F] disabled:opacity-60"
+            >
+              <Download className="h-4 w-4" />
+              تنزيل الصورة
+            </button>
 
             <div className="space-y-2.5 rounded-2xl bg-[#F8F9FA] p-4 text-xs">
               <div className="flex justify-between">

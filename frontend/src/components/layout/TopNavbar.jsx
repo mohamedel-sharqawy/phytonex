@@ -81,20 +81,19 @@ export default function TopNavbar({
             type="button"
             onClick={onToggleApiMode}
             title="التبديل بين الاتصال المباشر بخادم FastAPI ووضع المحاكاة"
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-              apiMode === 'live'
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${apiMode === 'live'
                 ? backendHealth?.reachable
                   ? 'border-emerald-300 bg-emerald-50 text-[#1B4332]'
                   : 'border-rose-200 bg-rose-50 text-rose-900'
                 : 'border-amber-200 bg-amber-50/80 text-amber-900'
-            }`}
+              }`}
           >
             {apiMode === 'live' ? (
               backendHealth?.reachable ? (
                 <>
                   <Wifi className="h-3.5 w-3.5 text-emerald-600" />
                   <span className="hidden sm:inline">
-                    متصل بـ FastAPI {backendHealth.model_loaded ? '• VGG16' : ''}
+                    متصل بـ {backendHealth.model_loaded ? 'النظام' : ''}
                   </span>
                   <span className="sm:hidden">FastAPI ✓</span>
                 </>
@@ -128,11 +127,10 @@ export default function TopNavbar({
                   key={role.id}
                   type="button"
                   onClick={() => onRoleChange(role.id)}
-                  className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition sm:px-3 ${
-                    active
+                  className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition sm:px-3 ${active
                       ? 'bg-[#1B4332] text-white shadow-sm'
                       : 'text-[#2D6A4F] hover:bg-[#D8F3DC]/60'
-                  }`}
+                    }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
                   <span>{role.label}</span>

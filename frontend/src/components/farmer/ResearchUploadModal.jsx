@@ -17,6 +17,7 @@ import { CROPS, contributeResearchData } from '../../services/api';
 import {
   validateLeafImage,
   stripExifAndAnonymizeImage,
+  fileToThumbnailDataUrl,
   formatArabicDateTime,
   inferArabicRegion,
   MIN_IMAGE_WIDTH,
@@ -96,6 +97,7 @@ export default function ResearchUploadModal({
     try {
       // إزالة بيانات EXIF والاسم الأصلي للملف قبل الإرسال
       const anonymizedFile = await stripExifAndAnonymizeImage(file);
+      const previewDataUrl = await fileToThumbnailDataUrl(anonymizedFile).catch(() => null);
       const response = await contributeResearchData({
         file: anonymizedFile,
         cropType,
@@ -103,7 +105,7 @@ export default function ResearchUploadModal({
         longitude,
         timestamp,
         dimensions: `${validation.width} × ${validation.height} بكسل`,
-        previewDataUrl: validation.previewUrl,
+        previewDataUrl,
       });
 
       setSubmitResult(response);

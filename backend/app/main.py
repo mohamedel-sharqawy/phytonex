@@ -1,3 +1,4 @@
+import hashlib
 import io
 import os
 import re
@@ -9,7 +10,7 @@ from typing import Optional
 from fastapi import FastAPI, File, Form, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
 
@@ -28,6 +29,7 @@ UPLOADS_DIR.mkdir(exist_ok=True)
 
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5 MB
 ALLOWED_TYPES = {"image/jpeg", "image/png"}
+CROP_TYPES = {"corn", "wheat", "potato", "rice"}
 
 CORS_ORIGINS = os.getenv(
     "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
@@ -184,4 +186,116 @@ def history(
     return HistoryResponse(
         total=database.count_diagnoses(),
         items=database.list_diagnoses(limit=limit, offset=offset),
+    )
+
+
+# ---------- research dataset (anonymous contributions) ----------
+
+def _research_record(row: dict) -> dict:
+    """Public shape of a research sample. No uploader identity is ever stored."""
+    return {
+        "id": row["id"],
+        "publisher": "مُساهم مجهول",
+        "crop_type": row["crop_type"],
+        "latitude": row["latitude"],
+        "longitude": row["longitude"],
+        "timestamp": row["captured_at"] or row["created_at"],
+        "image_url": row["image_url"],
+        "image_hash": row["image_hash"],
+        "dimensions": row["dimensions"],
+        "quality_verified": True,
+        "consent_anonymous": True,
+        "consent_no_pii": True,
+        "download_url": f"/api/v1/research/{row['id']}/download",
+    }
+
+
+def _is_true(value: str) -> bool:
+    return str(value).strip().lower() in {"true", "1", "yes", "on"}
+
+
+@app.post("/api/v1/research/contribute")
+async def research_contribute(
+    file: UploadFile = File(...),
+    crop_type: str = Form(...),
+    latitude: Optional[float] = Form(None),
+    longitude: Optional[float] = Form(None),
+    timestamp: Optional[str] = Form(None),
+    consent_anonymous: str = Form("false"),
+    consent_no_pii: str = Form("false"),
+    quality_verified: str = Form("false"),
+):
+    if not (_is_true(consent_anonymous) and _is_true(consent_no_pii)):
+        raise AppError(400, "CONSENT_REQUIRED", "Both consent boxes must be accepted")
+    crop_type = crop_type.strip().lower()
+    if crop_type not in CROP_TYPES:
+        raise AppError(400, "INVALID_CROP", "Unknown crop type")
+    if file.content_type not in ALLOWED_TYPES:
+        raise AppError(400, "INVALID_IMAGE", "Only JPG and PNG images are allowed")
+
+    data = await file.read()
+    if len(data) > MAX_FILE_SIZE:
+        raise AppError(413, "FILE_TOO_LARGE", "Image is larger than 5 MB")
+    try:
+        image = Image.open(io.BytesIO(data))
+        image.load()
+        image = ImageOps.exif_transpose(image).convert("RGB")
+    except (UnidentifiedImageError, OSError):
+        raise AppError(400, "INVALID_IMAGE", "File is not a valid image")
+
+    q = quality.check_quality(image)
+    if q.reject:
+        raise AppError(422, "LOW_QUALITY", q.message)
+
+    width, height = image.size
+    image.thumbnail((1600, 1600))
+    filename = f"research_{uuid.uuid4().hex}.jpg"
+    # re-encoding from pixels drops EXIF/GPS metadata
+    image.save(UPLOADS_DIR / filename, format="JPEG", quality=90)
+    digest = hashlib.sha256((UPLOADS_DIR / filename).read_bytes()).hexdigest()[:10]
+
+    row = database.insert_research_sample(
+        crop_type=crop_type,
+        latitude=latitude,
+        longitude=longitude,
+        captured_at=timestamp,
+        image_url=f"/uploads/{filename}",
+        image_hash=f"sha256_{digest}",
+        dimensions=f"{width} × {height} بكسل",
+    )
+    return {
+        "status": "accepted",
+        "message_ar": "تمت إضافة العينة بنجاح إلى قاعدة البيانات البحثية بهوية مجهولة تماماً.",
+        "record": _research_record(row),
+    }
+
+
+@app.get("/api/v1/research/dataset")
+def research_dataset(
+    crop_type: Optional[str] = Query(None),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+):
+    crop = None if crop_type in (None, "", "all") else crop_type.lower()
+    return {
+        "total": database.count_research_samples(crop),
+        "items": [
+            _research_record(r)
+            for r in database.list_research_samples(crop, limit=limit, offset=offset)
+        ],
+    }
+
+
+@app.get("/api/v1/research/{sample_id}/download")
+def research_download(sample_id: int):
+    row = database.get_research_sample(sample_id)
+    if row is None:
+        raise AppError(404, "NOT_FOUND", "Sample not found")
+    path = UPLOADS_DIR / Path(row["image_url"]).name
+    if not path.is_file():
+        raise AppError(404, "NOT_FOUND", "Image file is missing")
+    return FileResponse(
+        path,
+        media_type="image/jpeg",
+        filename=f"phytonex_{row['crop_type']}_{row['image_hash']}.jpg",
     )

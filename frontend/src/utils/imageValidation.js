@@ -258,3 +258,60 @@ export function stripExifAndAnonymizeImage(file) {
     img.src = objectUrl;
   });
 }
+
+/**
+ * ينتج صورة مصغّرة بصيغة data URL (قابلة للحفظ في localStorage).
+ * روابط blob: تنتهي عند تحديث الصفحة، لذلك لا يجوز تخزينها.
+ */
+export function fileToThumbnailDataUrl(file, maxSide = 800, quality = 0.8) {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      } catch (err) {
+        reject(err);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('تعذر قراءة الصورة.'));
+    };
+    img.src = objectUrl;
+  });
+}
+
+/**
+ * تنزيل صورة (data: أو blob: أو رابط الخادم) كملف على جهاز المستخدم.
+ */
+export async function downloadImage(url, baseName = 'phytonex_sample') {
+  if (!url) throw new Error('لا يوجد رابط للصورة.');
+  let blob;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    blob = await res.blob();
+  } catch {
+    // تعذر الجلب (مثلاً CORS): نفتح الرابط في تبويب جديد كحل بديل
+    window.open(url, '_blank', 'noopener');
+    return;
+  }
+  const extMap = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/svg+xml': 'svg', 'image/webp': 'webp' };
+  const ext = extMap[blob.type] || 'jpg';
+  const objectUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = objectUrl;
+  a.download = `${baseName}.${ext}`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}

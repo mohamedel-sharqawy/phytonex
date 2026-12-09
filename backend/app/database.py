@@ -23,6 +23,19 @@ CREATE TABLE IF NOT EXISTS diagnoses (
     created_at     TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_diagnoses_created ON diagnoses(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS research_samples (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    crop_type    TEXT NOT NULL,
+    latitude     REAL,
+    longitude    REAL,
+    captured_at  TEXT,
+    image_url    TEXT NOT NULL,
+    image_hash   TEXT NOT NULL,
+    dimensions   TEXT NOT NULL,
+    created_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_research_created ON research_samples(created_at DESC);
 """
 
 
@@ -88,3 +101,62 @@ def list_diagnoses(limit: int = 20, offset: int = 0) -> list[dict]:
 def count_diagnoses() -> int:
     with get_conn() as conn:
         return conn.execute("SELECT COUNT(*) FROM diagnoses").fetchone()[0]
+
+
+def insert_research_sample(
+    *,
+    crop_type: str,
+    latitude: Optional[float],
+    longitude: Optional[float],
+    captured_at: Optional[str],
+    image_url: str,
+    image_hash: str,
+    dimensions: str,
+) -> dict:
+    created_at = datetime.now(timezone.utc).isoformat()
+    with get_conn() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO research_samples
+              (crop_type, latitude, longitude, captured_at, image_url,
+               image_hash, dimensions, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (crop_type, latitude, longitude, captured_at, image_url,
+             image_hash, dimensions, created_at),
+        )
+        row = conn.execute(
+            "SELECT * FROM research_samples WHERE id = ?", (cur.lastrowid,)
+        ).fetchone()
+    return dict(row)
+
+
+def list_research_samples(
+    crop_type: Optional[str] = None, limit: int = 100, offset: int = 0
+) -> list[dict]:
+    sql = "SELECT * FROM research_samples"
+    params: list = []
+    if crop_type:
+        sql += " WHERE crop_type = ?"
+        params.append(crop_type)
+    sql += " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?"
+    params += [limit, offset]
+    with get_conn() as conn:
+        return [dict(r) for r in conn.execute(sql, params).fetchall()]
+
+
+def count_research_samples(crop_type: Optional[str] = None) -> int:
+    sql, params = "SELECT COUNT(*) FROM research_samples", []
+    if crop_type:
+        sql += " WHERE crop_type = ?"
+        params.append(crop_type)
+    with get_conn() as conn:
+        return conn.execute(sql, params).fetchone()[0]
+
+
+def get_research_sample(sample_id: int) -> Optional[dict]:
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT * FROM research_samples WHERE id = ?", (sample_id,)
+        ).fetchone()
+    return dict(row) if row else None
