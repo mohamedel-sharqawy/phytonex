@@ -509,10 +509,27 @@ export function getConversationId(roleA, idA, roleB, idB) {
   return `conv_${sorted[0]}_${sorted[1]}`;
 }
 
+const activePersonaByRole = {
+  farmer: 'farmer_1',
+  engineer: 'eng_1',
+  researcher: 'res_1',
+};
+
+export function getPersonasByRole(role) {
+  return store.contacts.filter((c) => c.role === role);
+}
+
+export function setActivePersonaId(role, id) {
+  activePersonaByRole[role] = id;
+  storeListeners.forEach((cb) => cb(store));
+}
+
 export function getActivePersonaForRole(role) {
-  if (role === 'farmer') return store.contacts.find((c) => c.id === 'farmer_1');
-  if (role === 'engineer') return store.contacts.find((c) => c.id === 'eng_1');
-  return store.contacts.find((c) => c.id === 'res_1');
+  const targetId = activePersonaByRole[role];
+  return (
+    store.contacts.find((c) => c.role === role && c.id === targetId) ||
+    store.contacts.find((c) => c.role === role)
+  );
 }
 
 /**
@@ -585,10 +602,12 @@ export async function getClassesIndex() {
  * فحص صورة ورقة النبات وإرجاع التشخيص العربي، أعلى 3 احتمالات، درجة الشدة، والتوصيات
  */
 export async function predictLeafDisease({ file, cropType, latitude, longitude, timestamp }) {
+  const activeFarmer = getActivePersonaForRole('farmer');
+  const farmerId = activeFarmer?.id || 'farmer_1';
   const formData = new FormData();
   formData.append('file', file);
-  // يقبل FastAPI الحقل plant_id ويخزنه في جدول diagnoses
-  formData.append('plant_id', `${cropType}|${latitude},${longitude}|${timestamp}`);
+  // يقبل FastAPI الحقل plant_id ويخزنه في جدول diagnoses مع معرّف المزارع
+  formData.append('plant_id', `${farmerId}|${cropType}|${latitude},${longitude}|${timestamp}`);
 
   if (!useMockMode) {
     try {
@@ -723,10 +742,13 @@ export async function predictLeafDisease({ file, cropType, latitude, longitude, 
  * 2b. GET /history (مطابق لمسار backend/app/main.py)
  * جلب سجل التشخيصات المحفوظة في قاعدة SQLite على الخادم
  */
-export async function getDiagnosisHistory(limit = 12, offset = 0) {
+export async function getDiagnosisHistory(limit = 12, offset = 0, userId = null) {
+  const activeFarmerId = userId || getActivePersonaForRole('farmer')?.id || 'farmer_1';
   if (!useMockMode) {
     try {
-      const { data } = await apiClient.get('/history', { params: { limit, offset } });
+      const { data } = await apiClient.get('/history', {
+        params: { limit, offset, user_id: activeFarmerId },
+      });
       return {
         total: data.total || 0,
         source: 'live',
@@ -891,11 +913,12 @@ export async function getResearchDataset(filters = {}) {
     }
   }
 
-  // ضمان إخفاء أي هوية في العرض النهائي
+  // ضمان إخفاء أي هوية في العرض النهائي وتحويل مسار الصورة لرابط كامل
   return records
     .map((item) => ({
       ...item,
       publisher: 'مُساهم مجهول',
+      image_url: buildAbsoluteUploadUrl(item.image_url),
     }))
     .filter((item) => {
       if (filters.crop_type && filters.crop_type !== 'all' && item.crop_type !== filters.crop_type) {

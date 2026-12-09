@@ -182,11 +182,166 @@ async def predict(
 def history(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    user_id: Optional[str] = Query(None),
 ):
     return HistoryResponse(
-        total=database.count_diagnoses(),
-        items=database.list_diagnoses(limit=limit, offset=offset),
+        total=database.count_diagnoses(user_id=user_id),
+        items=database.list_diagnoses(limit=limit, offset=offset, user_id=user_id),
     )
+
+
+# ---------- collaboration & research endpoints ----------
+
+CONTACTS_REGISTRY = [
+    {"id": "eng_1", "role": "engineer", "name": "م. سارة المنصوري", "title": "مهندسة زراعية — أخصائية أمراض الحبوب والذرة", "region": "الدقهلية — شرق الدلتا", "specialty": "الذرة والقمح", "online": True, "experienceYears": 9},
+    {"id": "eng_2", "role": "engineer", "name": "م. كريم الشاذلي", "title": "مهندس استشاري — وقاية البطاطس والخضروات", "region": "البحيرة — النوبارية", "specialty": "البطاطس والآفات الفطرية", "online": True, "experienceYears": 12},
+    {"id": "eng_3", "role": "engineer", "name": "م. ندى الهواري", "title": "مهندسة زراعية — خبيرة الأرز وأنظمة الري", "region": "كفر الشيخ", "specialty": "الأرز والتسميد المتوازن", "online": False, "experienceYears": 7},
+    {"id": "farmer_1", "role": "farmer", "name": "الحاج محمود عبد السلام", "title": "مزارع — حقول الذرة والقمح", "region": "الدقهلية — المنصورة", "specialty": "الذرة • القمح", "online": True, "farmSize": "14 فدان"},
+    {"id": "farmer_2", "role": "farmer", "name": "أحمد سليمان الفقي", "title": "مزارع — مزارع البطاطس", "region": "البحيرة — وادي النطرون", "specialty": "البطاطس", "online": True, "farmSize": "22 فدان"},
+    {"id": "farmer_3", "role": "farmer", "name": "طارق المنشاوي", "title": "مزارع — حقول الأرز والقمح", "region": "كفر الشيخ — دسوق", "specialty": "الأرز • القمح", "online": False, "farmSize": "9 فدان"},
+    {"id": "res_1", "role": "researcher", "name": "د. طارق زيدان", "title": "باحث رئيسي — الذكاء الاصطناعي وأمراض المحاصيل", "region": "مركز البحوث الزراعية", "specialty": "النمذجة الوبائية والرؤية الحاسوبية", "online": True},
+    {"id": "res_2", "role": "researcher", "name": "د. ليلى عبد الرحمن", "title": "باحثة دكتوراه — أمراض النبات والمناعة الوراثية", "region": "معهد بحوث أمراض النبات", "specialty": "الفطريات المقاومة للمحاصيل", "online": True},
+]
+
+CROP_NAMES_AR = {"corn": "الذرة", "wheat": "القمح", "potato": "البطاطس", "rice": "الأرز"}
+
+
+@app.post("/api/v1/research/contribute")
+async def research_contribute(
+    file: UploadFile = File(...),
+    crop_type: str = Form(...),
+    latitude: float = Form(...),
+    longitude: float = Form(...),
+    timestamp: str = Form(...),
+    consent_anonymous: str = Form(...),
+    consent_no_pii: str = Form(...),
+    quality_verified: str = Form(...),
+):
+    if consent_anonymous.lower() != "true" or consent_no_pii.lower() != "true" or quality_verified.lower() != "true":
+        raise AppError(422, "CONSENT_REQUIRED", "All privacy and quality consent flags must be true")
+    if file.content_type not in ALLOWED_TYPES:
+        raise AppError(400, "INVALID_IMAGE", "Only JPG and PNG images are allowed")
+    data = await file.read()
+    if len(data) > MAX_FILE_SIZE:
+        raise AppError(413, "FILE_TOO_LARGE", "Image is larger than 5 MB")
+    try:
+        image = Image.open(io.BytesIO(data))
+        image.load()
+        image = image.convert("RGB")
+    except (UnidentifiedImageError, OSError):
+        raise AppError(400, "INVALID_IMAGE", "File is not a valid image")
+    if min(image.size) < 224:
+        raise AppError(422, "LOW_QUALITY", "Image must be at least 224x224 pixels")
+
+    research_dir = UPLOADS_DIR / "research"
+    research_dir.mkdir(exist_ok=True)
+    img_hash = f"sha256_{uuid.uuid4().hex[:12]}"
+    filename = f"{img_hash}.jpg"
+    image.save(research_dir / filename, format="JPEG", quality=92)
+
+    record = database.insert_research_record({
+        "id": f"ds_{uuid.uuid4().hex[:10]}",
+        "crop_type": crop_type,
+        "crop_name_ar": CROP_NAMES_AR.get(crop_type, crop_type),
+        "predicted_class_ar": "عينة حقلية قيد المراجعة البحثية",
+        "image_hash": img_hash,
+        "latitude": latitude,
+        "longitude": longitude,
+        "region_ar": f"منطقة زراعية ({latitude:.2f}°، {longitude:.2f}°)",
+        "timestamp": timestamp,
+        "dimensions": f"{image.size[0]} × {image.size[1]} بكسل",
+        "image_url": f"/uploads/research/{filename}",
+    })
+    return {
+        "status": "accepted",
+        "message_ar": "تمت إضافة العينة بنجاح إلى قاعدة البيانات البحثية بهوية مجهولة تماماً.",
+        "record": record,
+    }
+
+
+@app.get("/api/v1/research/dataset")
+def research_dataset(
+    crop_type: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+):
+    return database.list_research_records(crop_type=crop_type, search=search)
+
+
+@app.get("/api/v1/reminders")
+def get_reminders(user_id: Optional[str] = Query(None)):
+    return database.list_reminders(user_id=user_id)
+
+
+@app.post("/api/v1/reminders")
+async def create_reminder(request: Request):
+    body = await request.json()
+    cat_labels = {"irrigation": "جدول الري", "treatment": "تسميد ومكافحة", "scan": "فحص متابعة"}
+    cat = body.get("category", "irrigation")
+    return database.insert_reminder({
+        "id": f"rem_{uuid.uuid4().hex[:10]}",
+        "user_id": body.get("user_id", "farmer_1"),
+        "title": body["title"],
+        "category": cat,
+        "category_ar": cat_labels.get(cat, "مهمة زراعية"),
+        "crop_type": body.get("crop_type", "corn"),
+        "due_at": body["due_at"],
+        "priority": body.get("priority", "medium"),
+        "completed": False,
+        "notes": body.get("notes", ""),
+    })
+
+
+@app.patch("/api/v1/reminders/{rem_id}")
+async def patch_reminder(rem_id: str, request: Request):
+    body = await request.json()
+    updated = database.update_reminder(rem_id, body)
+    if not updated:
+        raise AppError(404, "NOT_FOUND", "Reminder not found")
+    return updated
+
+
+@app.delete("/api/v1/reminders/{rem_id}")
+def remove_reminder(rem_id: str):
+    return {"deleted": database.delete_reminder(rem_id)}
+
+
+@app.get("/api/v1/contacts")
+def get_contacts(role: str = Query(...)):
+    if role == "farmer":
+        return [c for c in CONTACTS_REGISTRY if c["role"] == "engineer"]
+    if role == "engineer":
+        return [c for c in CONTACTS_REGISTRY if c["role"] in ("farmer", "researcher")]
+    if role == "researcher":
+        return [c for c in CONTACTS_REGISTRY if c["role"] in ("farmer", "engineer")]
+    return []
+
+
+@app.get("/api/v1/messages/{conversation_id}")
+def get_messages(conversation_id: str, role: Optional[str] = Query(None)):
+    if role == "farmer" and "res_" in conversation_id:
+        raise AppError(403, "FORBIDDEN", "Farmers cannot access researcher conversations")
+    return database.list_messages(conversation_id)
+
+
+@app.post("/api/v1/messages")
+async def post_message(request: Request):
+    body = await request.json()
+    sender_role = body.get("sender_role")
+    recipient_id = str(body.get("recipient_id", ""))
+    if sender_role == "farmer" and recipient_id.startswith("res_"):
+        raise AppError(403, "FORBIDDEN", "Farmers cannot message researchers directly")
+    sender = next((c for c in CONTACTS_REGISTRY if c["id"] == body.get("sender_id")), None)
+    return database.insert_message({
+        "id": f"m_{uuid.uuid4().hex[:10]}",
+        "conversation_id": body["conversation_id"],
+        "sender_id": body["sender_id"],
+        "sender_role": sender_role,
+        "sender_name": sender["name"] if sender else body.get("sender_name", ""),
+        "recipient_id": recipient_id,
+        "text": body["text"],
+        "scan_attachment": body.get("scan_attachment"),
+        "timestamp": body.get("timestamp") or "",
+    })
 
 
 # ---------- research dataset (anonymous contributions) ----------

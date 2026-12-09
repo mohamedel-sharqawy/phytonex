@@ -5,6 +5,8 @@ import TopNavbar from './TopNavbar';
 export default function AppLayout({
   currentRole,
   onRoleChange,
+  activePersonaId,
+  onPersonaChange,
   activeTab,
   onSelectTab,
   pageTitle,
@@ -32,6 +34,8 @@ export default function AppLayout({
         <TopNavbar
           currentRole={currentRole}
           onRoleChange={onRoleChange}
+          activePersonaId={activePersonaId}
+          onPersonaChange={onPersonaChange}
           pageTitle={pageTitle}
           pageSubtitle={pageSubtitle}
           apiMode={apiMode}

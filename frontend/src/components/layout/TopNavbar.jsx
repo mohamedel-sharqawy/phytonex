@@ -1,5 +1,9 @@
 import React from 'react';
 import {
+  getPersonasByRole,
+  getActivePersonaForRole,
+} from '../../services/api';
+import {
   Sprout,
   Menu,
   UserCheck,
@@ -37,6 +41,8 @@ const ROLE_OPTIONS = [
 export default function TopNavbar({
   currentRole,
   onRoleChange,
+  activePersonaId,
+  onPersonaChange,
   pageTitle,
   pageSubtitle,
   apiMode,
@@ -45,6 +51,8 @@ export default function TopNavbar({
   onOpenMobileMenu,
 }) {
   const activeRoleObj = ROLE_OPTIONS.find((r) => r.id === currentRole) || ROLE_OPTIONS[0];
+  const personas = getPersonasByRole(currentRole);
+  const currentPersona = getActivePersonaForRole(currentRole);
 
   return (
     <header className="sticky top-0 z-30 border-b border-emerald-950/10 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
@@ -139,12 +147,23 @@ export default function TopNavbar({
             })}
           </div>
 
-          {/* Active Persona Badge */}
+          {/* Active Profile Switcher (when multiple users exist for the role) */}
           <div
-            className={`hidden items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold xl:flex ${activeRoleObj.badgeClass}`}
+            className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-bold ${activeRoleObj.badgeClass}`}
           >
-            <span className="h-2 w-2 rounded-full bg-[#40916C]" />
-            <span>{activeRoleObj.persona}</span>
+            <span className="h-2 w-2 shrink-0 rounded-full bg-[#40916C]" />
+            <select
+              value={activePersonaId || currentPersona?.id || ''}
+              onChange={(e) => onPersonaChange(e.target.value)}
+              aria-label="تبديل الملف الشخصي"
+              className="cursor-pointer bg-transparent py-0.5 text-xs font-bold text-[#1B4332] focus:outline-none"
+            >
+              {personas.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
       </div>

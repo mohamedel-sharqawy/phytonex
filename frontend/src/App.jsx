@@ -13,6 +13,8 @@ import {
   subscribeApiMode,
   resetDemoStore,
   checkBackendHealth,
+  getActivePersonaForRole,
+  setActivePersonaId,
 } from './services/api';
 
 const DEFAULT_TAB_BY_ROLE = {
@@ -60,6 +62,9 @@ const PAGE_TITLES = {
 
 export default function App() {
   const [currentRole, setCurrentRole] = useState('farmer');
+  const [activePersonaId, setLocalPersonaId] = useState(
+    () => getActivePersonaForRole('farmer')?.id || 'farmer_1'
+  );
   const [activeTab, setActiveTab] = useState(DEFAULT_TAB_BY_ROLE.farmer);
   const [apiMode, setLocalApiMode] = useState(getApiMode());
   const [backendHealth, setBackendHealth] = useState({ reachable: false, model_loaded: false });
@@ -91,7 +96,14 @@ export default function App() {
 
   const handleRoleChange = (newRole) => {
     setCurrentRole(newRole);
+    setLocalPersonaId(getActivePersonaForRole(newRole)?.id || '');
     setActiveTab(DEFAULT_TAB_BY_ROLE[newRole]);
+  };
+
+  const handlePersonaChange = (personaId) => {
+    setActivePersonaId(currentRole, personaId);
+    setLocalPersonaId(personaId);
+    showToast('تم تبديل الملف الشخصي بنجاح.');
   };
 
   const handleToggleApiMode = () => {
@@ -124,6 +136,8 @@ export default function App() {
     <AppLayout
       currentRole={currentRole}
       onRoleChange={handleRoleChange}
+      activePersonaId={activePersonaId}
+      onPersonaChange={handlePersonaChange}
       activeTab={activeTab}
       onSelectTab={setActiveTab}
       pageTitle={headerInfo?.title}
@@ -145,6 +159,7 @@ export default function App() {
         <>
           {activeTab === 'detect' && (
             <LeafDetector
+              key={activePersonaId}
               onConsultEngineer={handleConsultEngineer}
               onOpenResearchModal={(prefill) =>
                 setResearchModalState({ open: true, prefill })
@@ -163,12 +178,13 @@ export default function App() {
 
           {activeTab === 'chat' && (
             <FarmerChat
+              key={activePersonaId}
               pendingScan={pendingScanForChat}
               onClearPendingScan={() => setPendingScanForChat(null)}
             />
           )}
 
-          {activeTab === 'reminders' && <RemindersWidget />}
+          {activeTab === 'reminders' && <RemindersWidget key={activePersonaId} />}
 
           <ResearchUploadModal
             isModal={true}
@@ -183,13 +199,13 @@ export default function App() {
       )}
 
       {/* Agricultural Engineer Workspace */}
-      {currentRole === 'engineer' && <EngineerInbox />}
+      {currentRole === 'engineer' && <EngineerInbox key={activePersonaId} />}
 
       {/* Researcher Workspace */}
       {currentRole === 'researcher' && (
         <>
           {activeTab === 'dataset' && <DatasetGallery />}
-          {activeTab === 'outreach' && <ResearcherMessaging />}
+          {activeTab === 'outreach' && <ResearcherMessaging key={activePersonaId} />}
         </>
       )}
     </AppLayout>
