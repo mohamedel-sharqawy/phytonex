@@ -755,14 +755,23 @@ export async function predictLeafDisease({ file, cropType, latitude, longitude, 
   const seed = (file?.name?.length || 5) + (file?.size || 123);
   const chosen = cropClasses[seed % cropClasses.length] || Object.values(CLASSES_INDEX)[0];
   const confidence = Math.min(98.9, Number((86.5 + ((seed % 120) / 10)).toFixed(1)));
-  const top3 = cropClasses.slice(0, 3).map((item, idx) => ({
-    class_name: item.class_name_en,
-    class_name_ar: item.class_name_ar,
-    confidence:
-      idx === 0
-        ? confidence
-        : Number(Math.max(0.5, (100 - confidence) / (idx === 1 ? 1.5 : 3.2)).toFixed(1)),
-  }));
+  const top3 = [
+    {
+      class_name: chosen.class_name_en,
+      class_name_ar: chosen.class_name_ar,
+      confidence,
+    },
+    ...cropClasses
+      .filter((item) => item.class_name_en !== chosen.class_name_en)
+      .slice(0, 2)
+      .map((item, idx) => ({
+        class_name: item.class_name_en,
+        class_name_ar: item.class_name_ar,
+        confidence: Number(
+          Math.max(0.5, (100 - confidence) * (idx === 0 ? 0.6 : 0.3)).toFixed(1),
+        ),
+      })),
+  ];
 
   const result = {
     class_index: chosen.class_index,

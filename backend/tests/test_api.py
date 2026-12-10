@@ -1,5 +1,7 @@
 import io
+import json
 import os
+from pathlib import Path
 os.environ["USE_MOCK_MODEL"] = "1"
 import numpy as np
 import pytest
@@ -10,6 +12,9 @@ from app import database, main
 from tests.helpers import register
 
 rng = np.random.default_rng(0)
+CLASS_LABELS = json.loads(
+    (Path(__file__).parents[1] / "weights" / "classes.json").read_text(encoding="utf-8")
+)
 
 
 def make_png(size=512, low=0, high=255, blur=0) -> bytes:
@@ -58,9 +63,15 @@ def test_predict_valid_image(client):
         "quality_warning", "created_at",
     ]:
         assert key in body
-    assert "___" in body["class_name"]
+    assert body["class_name"] in CLASS_LABELS
     assert 0 <= body["confidence"] <= 1
     assert len(body["top3"]) == 3
+    assert body["top3"][0]["class_name"] == body["class_name"]
+    assert body["top3"][0]["confidence"] == body["confidence"]
+    assert all(item["class_name"] in CLASS_LABELS for item in body["top3"])
+    assert [item["confidence"] for item in body["top3"]] == sorted(
+        (item["confidence"] for item in body["top3"]), reverse=True
+    )
     assert body["image_url"].startswith("/uploads/")
 
 

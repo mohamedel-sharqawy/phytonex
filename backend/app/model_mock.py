@@ -1,5 +1,7 @@
 import hashlib
+import json
 import random
+from pathlib import Path
 from typing import Optional
 
 from PIL import Image
@@ -8,27 +10,18 @@ from .schemas import ModelOutput, Top3Item
 
 MODEL_VERSION = "mock-0.1"
 UNCERTAIN_THRESHOLD = 0.60
-
-# Sample classes only. The real list will come from classes.json (ML side).
-MOCK_CLASSES = [
-    "Tomato___Early_blight",
-    "Tomato___Late_blight",
-    "Tomato___healthy",
-    "Potato___Early_blight",
-    "Potato___healthy",
-    "Corn___Common_rust",
-    "Corn___healthy",
-    "Apple___Apple_scab",
-    "Apple___healthy",
-    "Grape___Black_rot",
-]
+CLASSES_PATH = Path(__file__).resolve().parent.parent / "weights" / "classes.json"
 
 _loaded = False
+_classes: list[str] = []
 
 
 def load_model() -> None:
-    """Called once at server startup. The real version will load weights here."""
-    global _loaded
+    """Load the same class labels and ordering used by the real model."""
+    global _loaded, _classes
+    _classes = json.loads(CLASSES_PATH.read_text(encoding="utf-8"))
+    if not _classes or len(_classes) != len(set(_classes)):
+        raise RuntimeError(f"Invalid or duplicate class labels in {CLASSES_PATH}")
     _loaded = True
 
 
@@ -49,17 +42,15 @@ def predict(image: Image.Image) -> ModelOutput:
     seed = int(hashlib.md5(small.tobytes()).hexdigest(), 16)
     rng = random.Random(seed)
 
-    names = rng.sample(MOCK_CLASSES, 3)
+    names = rng.sample(_classes, min(3, len(_classes)))
     top_conf = round(rng.uniform(0.35, 0.98), 4)
     rest = 1.0 - top_conf
-    second = round(rest * rng.uniform(0.5, 0.8), 4)
-    third = round(rest - second, 4)
-
-    top3 = [
-        Top3Item(class_name=names[0], confidence=top_conf),
-        Top3Item(class_name=names[1], confidence=second),
-        Top3Item(class_name=names[2], confidence=third),
-    ]
+    other_conf = rest / (len(_classes) - 1)
+    top3 = [Top3Item(class_name=names[0], confidence=top_conf)]
+    top3.extend(
+        Top3Item(class_name=name, confidence=other_conf)
+        for name in names[1:]
+    )
 
     return ModelOutput(
         class_name=names[0],
