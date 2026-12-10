@@ -167,6 +167,43 @@ def test_reminders_crud_and_isolation(client):
     assert client.get("/api/v1/reminders", headers=a).json() == []
 
 
+def test_engineer_can_propose_reminder_for_farmer_to_approve(client):
+    farmer_headers, farmer = register(client, "farmer@reminders.test", ["farmer"])
+    engineer_headers, engineer = register(client, "engineer@reminders.test", ["engineer"])
+
+    proposed = client.post(
+        "/api/v1/reminders/proposals",
+        headers=engineer_headers,
+        json={
+            "recipient_id": farmer["id"],
+            "title": "Check the corn leaves",
+            "category": "scan",
+            "crop_type": "corn",
+            "due_at": "2026-12-11T08:00:00Z",
+            "priority": "high",
+        },
+    )
+    assert proposed.status_code == 201, proposed.text
+    reminder = proposed.json()
+    assert reminder["approved"] is False
+    assert reminder["proposed_by"] == engineer["name"]
+    assert client.get("/api/v1/reminders", headers=farmer_headers).json()[0]["id"] == reminder["id"]
+    assert client.get("/api/v1/reminders", headers=engineer_headers).json() == []
+
+    approved = client.patch(
+        f"/api/v1/reminders/{reminder['id']}",
+        headers=farmer_headers,
+        json={"approved": True},
+    )
+    assert approved.status_code == 200
+    assert approved.json()["approved"] is True
+    assert client.patch(
+        f"/api/v1/reminders/{reminder['id']}",
+        headers=engineer_headers,
+        json={"approved": True},
+    ).status_code == 403
+
+
 # ---------- contacts and messages ----------
 
 def test_contact_visibility_by_role(client):
@@ -215,3 +252,25 @@ def test_outsider_cannot_read_conversation(client):
     conv = client.get("/api/v1/contacts", headers=f).json()[0]["conversation_id"]
     assert client.get(f"/api/v1/messages/{conv}", headers=f2).status_code == 403
     assert client.get("/api/v1/messages/conv_1_2", headers=f2).status_code == 403
+
+
+def test_voice_message_can_be_sent_and_played_in_conversation(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "AUDIO_DIR", tmp_path / "audio")
+    farmer_headers, _ = register(client, "voice-farmer@x.com", ["farmer"])
+    engineer_headers, engineer = register(client, "voice-engineer@x.com", ["engineer"])
+
+    sent = client.post(
+        "/api/v1/messages/voice",
+        headers=farmer_headers,
+        data={"recipient_id": str(engineer["id"])},
+        files={"audio": ("voice.webm", b"test audio data", "audio/webm")},
+    )
+    assert sent.status_code == 201, sent.text
+    audio_url = client.get(
+        f"/api/v1/messages/conv_{sent.json()['sender_id']}_{engineer['id']}",
+        headers=engineer_headers,
+    ).json()[0]["audio_url"]
+    assert audio_url
+    playback = client.get(audio_url)
+    assert playback.status_code == 200
+    assert playback.content == b"test audio data"

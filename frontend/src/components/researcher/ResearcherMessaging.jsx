@@ -17,6 +17,7 @@ import {
   subscribeStore,
 } from '../../services/api';
 import { formatArabicDateTime, inferArabicRegion } from '../../utils/imageValidation';
+import { VoiceMessagePlayer, VoiceMessageRecorder } from '../chat/VoiceMessage';
 
 const OUTREACH_TEMPLATES = [
   'تحية طيبة، نرصد حالياً انتشار المرض في منطقتكم ونرجو تزويدنا بعينات إضافية واضحة للمتابعة البحثية.',
@@ -108,6 +109,31 @@ export default function ResearcherMessaging() {
       setDraftText('');
       const updated = await getMessages(convId, 'researcher');
       setMessages(updated);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleVoiceSend = async (audioBlob) => {
+    if (!selectedContact) return;
+    setSending(true);
+    try {
+      const convId = getConversationId(
+        'researcher',
+        researcherPersona.id,
+        selectedContact.role,
+        selectedContact.id
+      );
+      await sendMessage({
+        conversationId: convId,
+        senderId: researcherPersona.id,
+        senderRole: 'researcher',
+        senderName: researcherPersona.name,
+        recipientId: selectedContact.id,
+        recipientRole: selectedContact.role,
+        audioBlob,
+      });
+      setMessages(await getMessages(convId, 'researcher'));
     } finally {
       setSending(false);
     }
@@ -243,7 +269,8 @@ export default function ResearcherMessaging() {
                             <span className="font-bold">{msg.senderName}</span>
                             <span>{formatArabicDateTime(msg.timestamp)}</span>
                           </div>
-                          <p className="leading-relaxed sm:text-sm">{msg.text}</p>
+                          {msg.text && <p className="leading-relaxed sm:text-sm">{msg.text}</p>}
+                          <VoiceMessagePlayer src={msg.audioUrl} />
 
                           {msg.scanAttachment && (
                             <div className="mt-3 rounded-xl border border-emerald-900/15 bg-[#F8F9FA] p-3 text-[#1B4332]">
@@ -314,6 +341,11 @@ export default function ResearcherMessaging() {
                   onChange={(e) => setDraftText(e.target.value)}
                   placeholder={`أرسل رسالة إلى ${selectedContact.name}...`}
                   className="flex-1 rounded-xl border border-slate-200 bg-[#F8F9FA] px-4 py-2.5 text-xs text-[#1B4332] focus:border-[#2D6A4F] focus:bg-white focus:outline-none sm:text-sm"
+                />
+                <VoiceMessageRecorder
+                  key={selectedContact.id}
+                  onSend={handleVoiceSend}
+                  disabled={sending}
                 />
                 <button
                   type="submit"

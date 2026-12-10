@@ -28,6 +28,7 @@ from .schemas import (
     RegisterBody,
     ReminderBody,
     ReminderPatch,
+    ReminderProposalBody,
     RoleBody,
     Top3Item,
 )
@@ -37,9 +38,19 @@ log = logging.getLogger("phytonex")
 BASE_DIR = Path(__file__).resolve().parent.parent
 UPLOADS_DIR = BASE_DIR / "uploads"
 UPLOADS_DIR.mkdir(exist_ok=True)
+AUDIO_DIR = UPLOADS_DIR / "audio"
 
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5 MB
 ALLOWED_TYPES = {"image/jpeg", "image/png"}
+AUDIO_EXTENSIONS = {
+    "audio/webm": ".webm",
+    "audio/ogg": ".ogg",
+    "audio/mp4": ".m4a",
+    "audio/mpeg": ".mp3",
+    "audio/wav": ".wav",
+    "audio/x-wav": ".wav",
+}
+MAX_AUDIO_SIZE = 8 * 1024 * 1024
 CROP_TYPES = {"corn", "wheat", "potato", "rice"}
 
 CORS_ORIGINS = os.getenv(
@@ -406,7 +417,12 @@ CATEGORY_AR = {"irrigation": "جدول الري", "treatment": "تسميد وم�
 
 
 def _reminder_out(row: dict) -> dict:
-    return {**row, "completed": bool(row["completed"]), "category_ar": CATEGORY_AR.get(row["category"], "مهمة زراعية")}
+    return {
+        **row,
+        "completed": bool(row["completed"]),
+        "approved": bool(row["approved"]),
+        "category_ar": CATEGORY_AR.get(row["category"], "مهمة زراعية"),
+    }
 
 
 @app.get("/api/v1/reminders")
@@ -419,9 +435,34 @@ def reminders_create(body: ReminderBody, user: dict = Depends(auth.current_user)
     return _reminder_out(database.insert_reminder(user["id"], **body.model_dump()))
 
 
+@app.post("/api/v1/reminders/proposals", status_code=201)
+def reminders_propose(
+    body: ReminderProposalBody,
+    user: dict = Depends(auth.require_role("engineer")),
+):
+    farmer = database.get_user(body.recipient_id)
+    if farmer is None or "farmer" not in farmer["roles"]:
+        raise AppError(404, "NOT_FOUND", "Farmer not found")
+    reminder = database.insert_reminder(
+        body.recipient_id,
+        title=body.title,
+        category=body.category,
+        crop_type=body.crop_type,
+        due_at=body.due_at,
+        priority=body.priority,
+        notes=body.notes,
+        approved=False,
+        proposed_by=user["name"],
+    )
+    return _reminder_out(reminder)
+
+
 @app.patch("/api/v1/reminders/{reminder_id}")
 def reminders_update(reminder_id: int, body: ReminderPatch, user: dict = Depends(auth.current_user)):
-    row = database.update_reminder(user["id"], reminder_id, **body.model_dump(exclude_none=True))
+    changes = body.model_dump(exclude_none=True)
+    if "approved" in changes and (user["active_role"] != "farmer" or not changes["approved"]):
+        raise AppError(403, "FORBIDDEN", "Only the reminder's farmer can approve it")
+    row = database.update_reminder(user["id"], reminder_id, **changes)
     if row is None:
         raise AppError(404, "NOT_FOUND", "Reminder not found")
     return _reminder_out(row)
@@ -483,6 +524,9 @@ def _message_out(row: dict) -> dict:
         "id": row["id"], "sender_id": row["sender_id"], "sender_role": row["sender_role"],
         "sender_name": row["sender_name"], "text": row["text"], "timestamp": row["created_at"],
         "scan": _scan_view(row["diagnosis_id"]),
+        "audio_url": auth.sign_path(
+            f"/api/v1/messages/{row['id']}/audio"
+        ) if row.get("audio_path") else None,
     }
 
 
@@ -518,3 +562,83 @@ def messages_send(body: MessageBody, user: dict = Depends(auth.current_user)):
     )
     row["sender_name"] = user["name"]
     return _message_out(row)
+
+
+@app.post("/api/v1/messages/voice", status_code=201)
+async def messages_send_voice(
+    recipient_id: int = Form(...),
+    audio: UploadFile = File(...),
+    text: str = Form(""),
+    user: dict = Depends(auth.current_user),
+):
+    content_type = (audio.content_type or "").split(";", 1)[0].strip().lower()
+    extension = AUDIO_EXTENSIONS.get(content_type)
+    if extension is None:
+        raise AppError(400, "INVALID_AUDIO", "Unsupported audio format")
+    if len(text) > 2000:
+        raise AppError(400, "INVALID_MESSAGE", "Message text is too long")
+
+    data = await audio.read(MAX_AUDIO_SIZE + 1)
+    if not data:
+        raise AppError(400, "INVALID_AUDIO", "Audio recording is empty")
+    if len(data) > MAX_AUDIO_SIZE:
+        raise AppError(413, "FILE_TOO_LARGE", "Audio recording is larger than 8 MB")
+
+    other = database.get_user(recipient_id)
+    if other is None or other["id"] == user["id"]:
+        raise AppError(404, "NOT_FOUND", "Recipient not found")
+    if not (set(other["roles"]) & auth.CAN_MESSAGE[user["active_role"]]):
+        raise AppError(403, "FORBIDDEN", f"A {user['active_role']} cannot message this user")
+
+    filename = f"{uuid.uuid4().hex}{extension}"
+    audio_path = AUDIO_DIR / filename
+    AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        audio_path.write_bytes(data)
+        conv = _conversation_id(user["id"], other["id"])
+        row = database.insert_message(
+            conversation_id=conv,
+            sender_id=user["id"],
+            sender_role=user["active_role"],
+            recipient_id=other["id"],
+            text=text.strip(),
+            diagnosis_id=None,
+            scan=None,
+            audio_path=filename,
+        )
+    except Exception:
+        audio_path.unlink(missing_ok=True)
+        raise
+
+    row["sender_name"] = user["name"]
+    return _message_out(row)
+
+
+@app.get("/api/v1/messages/{message_id}/audio")
+def message_audio(
+    message_id: int,
+    exp: Optional[int] = Query(None),
+    sig: Optional[str] = Query(None),
+):
+    path = f"/api/v1/messages/{message_id}/audio"
+    if not auth.verify_signature(path, exp, sig):
+        raise AppError(403, "FORBIDDEN", "Invalid or expired link")
+
+    message = database.get_message(message_id)
+    if message is None or not message["audio_path"]:
+        raise AppError(404, "NOT_FOUND", "Audio message not found")
+    filename = message["audio_path"]
+    if not re.fullmatch(r"[a-f0-9]{32}\.(webm|ogg|m4a|mp3|wav)", filename):
+        raise AppError(404, "NOT_FOUND", "Audio file not found")
+    audio_file = AUDIO_DIR / filename
+    if not audio_file.is_file():
+        raise AppError(404, "NOT_FOUND", "Audio file not found")
+    media_type = next(
+        content_type for content_type, suffix in AUDIO_EXTENSIONS.items()
+        if suffix == audio_file.suffix
+    )
+    return FileResponse(
+        audio_file,
+        media_type=media_type,
+        content_disposition_type="inline",
+    )

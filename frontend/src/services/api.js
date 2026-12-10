@@ -1037,7 +1037,15 @@ export async function createReminder(payload) {
 
   if (!useMockMode) {
     try {
-      const { data } = await apiClient.post('/api/v1/reminders', enrichedPayload);
+      const { title, category, crop_type, due_at, priority, notes } = enrichedPayload;
+      const { data } = await apiClient.post('/api/v1/reminders', {
+        title,
+        category,
+        crop_type,
+        due_at,
+        priority,
+        notes,
+      });
       return data;
     } catch (err) {
       throw new Error(apiErrorMessage(err, 'تعذر إنشاء التذكير.'));
@@ -1071,6 +1079,28 @@ export async function createReminder(payload) {
   };
   persistStore();
   return created;
+}
+
+export async function proposeReminder(payload) {
+  const recipientId = Number(payload.user_id);
+  if (!useMockMode) {
+    try {
+      const { data } = await apiClient.post('/api/v1/reminders/proposals', {
+        recipient_id: recipientId,
+        title: payload.title,
+        category: payload.category,
+        crop_type: payload.crop_type,
+        due_at: payload.due_at,
+        priority: payload.priority,
+        notes: payload.notes || '',
+      });
+      return data;
+    } catch (err) {
+      throw new Error(apiErrorMessage(err, 'تعذر إرسال اقتراح التذكير.'));
+    }
+  }
+
+  return createReminder({ ...payload, approved: false });
 }
 
 export function registerNewFarmer(profile) {
@@ -1212,6 +1242,7 @@ function mapLiveMessage(m) {
     text: m.text,
     timestamp: m.timestamp,
     scanAttachment: m.scan ? mapLiveScan(m.scan) : null,
+    audioUrl: buildAbsoluteUploadUrl(m.audio_url),
   };
 }
 
@@ -1241,8 +1272,9 @@ export async function sendMessage({
   senderName,
   recipientId,
   recipientRole,
-  text,
+  text = '',
   scanAttachment = null,
+  audioBlob = null,
 }) {
   // منع المزارع قطعياً من إرسال رسائل مباشرة إلى باحث علمي
   if (senderRole === 'farmer' && (recipientRole === 'researcher' || String(recipientId).startsWith('res_'))) {
@@ -1261,6 +1293,15 @@ export async function sendMessage({
 
   if (!useMockMode) {
     try {
+      if (audioBlob) {
+        const formData = new FormData();
+        formData.append('recipient_id', String(Number(recipientId)));
+        formData.append('audio', audioBlob, `voice-${Date.now()}.webm`);
+        if (text.trim()) formData.append('text', text.trim());
+        const { data } = await apiClient.post('/api/v1/messages/voice', formData);
+        return mapLiveMessage(data);
+      }
+
       const { data } = await apiClient.post('/api/v1/messages', {
         recipient_id: Number(recipientId),
         text,
@@ -1270,6 +1311,10 @@ export async function sendMessage({
     } catch (err) {
       throw new Error(apiErrorMessage(err, 'تعذر إرسال الرسالة.'));
     }
+  }
+
+  if (audioBlob) {
+    throw new Error('الرسائل الصوتية متاحة عند الاتصال بالخادم الحي فقط.');
   }
 
   const newMessage = {

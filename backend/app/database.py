@@ -74,7 +74,9 @@ CREATE TABLE IF NOT EXISTS reminders (
     priority    TEXT NOT NULL,
     completed   INTEGER NOT NULL DEFAULT 0,
     notes       TEXT NOT NULL DEFAULT '',
-    created_at  TEXT NOT NULL
+    created_at  TEXT NOT NULL,
+    approved    INTEGER NOT NULL DEFAULT 1,
+    proposed_by TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_reminders_user ON reminders(user_id);
 
@@ -87,7 +89,8 @@ CREATE TABLE IF NOT EXISTS messages (
     text             TEXT NOT NULL,
     diagnosis_id     INTEGER REFERENCES diagnoses(id),
     scan_json        TEXT,
-    created_at       TEXT NOT NULL
+    created_at       TEXT NOT NULL,
+    audio_path       TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, id);
 """
@@ -123,7 +126,7 @@ def init_db() -> None:
 def _migrate_reminders(conn: sqlite3.Connection) -> None:
     expected = {
         "id", "user_id", "title", "category", "crop_type", "due_at",
-        "priority", "completed", "notes", "created_at",
+        "priority", "completed", "notes", "created_at", "approved", "proposed_by",
     }
     columns = {
         row["name"]: row["type"]
@@ -149,7 +152,9 @@ def _migrate_reminders(conn: sqlite3.Connection) -> None:
             priority    TEXT NOT NULL,
             completed   INTEGER NOT NULL DEFAULT 0,
             notes       TEXT NOT NULL DEFAULT '',
-            created_at  TEXT NOT NULL
+            created_at  TEXT NOT NULL,
+            approved    INTEGER NOT NULL DEFAULT 1,
+            proposed_by TEXT
         )"""
     )
     conn.execute("CREATE INDEX IF NOT EXISTS idx_reminders_user ON reminders(user_id)")
@@ -181,19 +186,23 @@ def _migrate_reminders(conn: sqlite3.Connection) -> None:
             int(bool(row.get("completed", 0))),
             row.get("notes") or "",
             row.get("created_at") or _now(),
+            int(bool(row.get("approved", 1))),
+            row.get("proposed_by"),
         )
         if reminder_id is None:
             conn.execute(
                 """INSERT INTO reminders
-                   (user_id, title, category, crop_type, due_at, priority, completed, notes, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   (user_id, title, category, crop_type, due_at, priority, completed, notes,
+                    created_at, approved, proposed_by)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 values,
             )
         else:
             conn.execute(
                 """INSERT INTO reminders
-                   (id, user_id, title, category, crop_type, due_at, priority, completed, notes, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   (id, user_id, title, category, crop_type, due_at, priority, completed, notes,
+                    created_at, approved, proposed_by)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (reminder_id, *values),
             )
 
@@ -204,7 +213,7 @@ def _migrate_reminders(conn: sqlite3.Connection) -> None:
 def _migrate_messages(conn: sqlite3.Connection) -> None:
     expected = {
         "id", "conversation_id", "sender_id", "sender_role", "recipient_id",
-        "text", "diagnosis_id", "scan_json", "created_at",
+        "text", "diagnosis_id", "scan_json", "created_at", "audio_path",
     }
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(messages)")}
     if columns == expected:
@@ -226,7 +235,8 @@ def _migrate_messages(conn: sqlite3.Connection) -> None:
             text             TEXT NOT NULL,
             diagnosis_id     INTEGER REFERENCES diagnoses(id),
             scan_json        TEXT,
-            created_at       TEXT NOT NULL
+            created_at       TEXT NOT NULL,
+            audio_path       TEXT
         )"""
     )
 
@@ -250,21 +260,22 @@ def _migrate_messages(conn: sqlite3.Connection) -> None:
             row.get("diagnosis_id"),
             scan_json,
             created_at,
+            row.get("audio_path"),
         )
         if message_id is None:
             conn.execute(
                 """INSERT INTO messages
                    (conversation_id, sender_id, sender_role, recipient_id, text,
-                    diagnosis_id, scan_json, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    diagnosis_id, scan_json, created_at, audio_path)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 values,
             )
         else:
             conn.execute(
                 """INSERT INTO messages
                    (id, conversation_id, sender_id, sender_role, recipient_id, text,
-                    diagnosis_id, scan_json, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    diagnosis_id, scan_json, created_at, audio_path)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (message_id, *values),
             )
 
@@ -508,20 +519,23 @@ def get_reminder(user_id: int, reminder_id: int) -> Optional[dict]:
 
 
 def insert_reminder(user_id: int, *, title: str, category: str, crop_type: str,
-                    due_at: str, priority: str, notes: str) -> dict:
+                    due_at: str, priority: str, notes: str, approved: bool = True,
+                    proposed_by: Optional[str] = None) -> dict:
     with get_conn() as conn:
         cur = conn.execute(
-            """INSERT INTO reminders (user_id, title, category, crop_type, due_at, priority, notes, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (user_id, title, category, crop_type, due_at, priority, notes, _now()),
+            """INSERT INTO reminders
+                 (user_id, title, category, crop_type, due_at, priority, notes, created_at, approved, proposed_by)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (user_id, title, category, crop_type, due_at, priority, notes, _now(),
+             int(approved), proposed_by),
         )
         row = conn.execute("SELECT * FROM reminders WHERE id = ?", (cur.lastrowid,)).fetchone()
     return dict(row)
 
 
 def update_reminder(user_id: int, reminder_id: int, **fields) -> Optional[dict]:
-    allowed = {"title", "category", "crop_type", "due_at", "priority", "notes", "completed"}
-    fields = {k: (int(v) if k == "completed" else v) for k, v in fields.items() if k in allowed}
+    allowed = {"title", "category", "crop_type", "due_at", "priority", "notes", "completed", "approved"}
+    fields = {k: (int(v) if k in {"completed", "approved"} else v) for k, v in fields.items() if k in allowed}
     with get_conn() as conn:
         if fields:
             sets = ", ".join(f"{k} = ?" for k in fields)
@@ -544,17 +558,25 @@ def delete_reminder(user_id: int, reminder_id: int) -> bool:
 # ---------- messages ----------
 
 def insert_message(*, conversation_id: str, sender_id: int, sender_role: str, recipient_id: int,
-                   text: str, diagnosis_id: Optional[int], scan: Optional[dict]) -> dict:
+                   text: str, diagnosis_id: Optional[int], scan: Optional[dict],
+                   audio_path: Optional[str] = None) -> dict:
     with get_conn() as conn:
         cur = conn.execute(
             """INSERT INTO messages
-                 (conversation_id, sender_id, sender_role, recipient_id, text, diagnosis_id, scan_json, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                 (conversation_id, sender_id, sender_role, recipient_id, text, diagnosis_id,
+                  scan_json, created_at, audio_path)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (conversation_id, sender_id, sender_role, recipient_id, text, diagnosis_id,
-             json.dumps(scan, ensure_ascii=False) if scan else None, _now()),
+             json.dumps(scan, ensure_ascii=False) if scan else None, _now(), audio_path),
         )
         row = conn.execute("SELECT * FROM messages WHERE id = ?", (cur.lastrowid,)).fetchone()
     return dict(row)
+
+
+def get_message(message_id: int) -> Optional[dict]:
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM messages WHERE id = ?", (message_id,)).fetchone()
+    return dict(row) if row else None
 
 
 def list_messages(conversation_id: str) -> list[dict]:

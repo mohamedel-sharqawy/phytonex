@@ -21,6 +21,7 @@ import {
   subscribeStore,
 } from '../../services/api';
 import { formatArabicDateTime, inferArabicRegion } from '../../utils/imageValidation';
+import { VoiceMessagePlayer, VoiceMessageRecorder } from '../chat/VoiceMessage';
 
 export default function FarmerChat({ pendingScan, onClearPendingScan }) {
   const farmerPersona = getActivePersonaForRole('farmer');
@@ -110,6 +111,27 @@ export default function FarmerChat({ pendingScan, onClearPendingScan }) {
       setMessages(updated);
     } catch (err) {
       setErrorMsg(err?.message || 'تعذر إرسال الرسالة.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleVoiceSend = async (audioBlob) => {
+    if (!selectedEngineer) return;
+    setSending(true);
+    setErrorMsg('');
+    try {
+      const convId = getConversationId('farmer', farmerPersona.id, 'engineer', selectedEngineer.id);
+      await sendMessage({
+        conversationId: convId,
+        senderId: farmerPersona.id,
+        senderRole: 'farmer',
+        senderName: farmerPersona.name,
+        recipientId: selectedEngineer.id,
+        recipientRole: 'engineer',
+        audioBlob,
+      });
+      setMessages(await getMessages(convId, 'farmer'));
     } finally {
       setSending(false);
     }
@@ -239,7 +261,8 @@ export default function FarmerChat({ pendingScan, onClearPendingScan }) {
                             <span className="font-bold">{msg.senderName}</span>
                             <span>{formatArabicDateTime(msg.timestamp)}</span>
                           </div>
-                          <p className="text-xs leading-relaxed sm:text-sm">{msg.text}</p>
+                          {msg.text && <p className="text-xs leading-relaxed sm:text-sm">{msg.text}</p>}
+                          <VoiceMessagePlayer src={msg.audioUrl} />
 
                           {/* Embedded Scan Attachment Card */}
                           {msg.scanAttachment && (
@@ -398,6 +421,11 @@ export default function FarmerChat({ pendingScan, onClearPendingScan }) {
                   onChange={(e) => setDraftText(e.target.value)}
                   placeholder={`اكتب رسالتك إلى ${selectedEngineer.name}...`}
                   className="flex-1 rounded-xl border border-slate-200 bg-[#F8F9FA] px-4 py-2.5 text-xs text-[#1B4332] placeholder:text-slate-400 focus:border-[#2D6A4F] focus:bg-white focus:outline-none sm:text-sm"
+                />
+                <VoiceMessageRecorder
+                  key={selectedEngineer.id}
+                  onSend={handleVoiceSend}
+                  disabled={sending}
                 />
 
                 <button

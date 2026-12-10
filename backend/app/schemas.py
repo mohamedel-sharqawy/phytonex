@@ -124,6 +124,11 @@ class ReminderPatch(BaseModel):
     priority: Optional[Literal["high", "medium", "low"]] = None
     notes: Optional[str] = None
     completed: Optional[bool] = None
+    approved: Optional[bool] = None
+
+
+class ReminderProposalBody(ReminderBody):
+    recipient_id: int
 
 
 class MessageBody(BaseModel):

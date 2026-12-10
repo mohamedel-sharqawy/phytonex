@@ -14,13 +14,14 @@ import {
   getContacts,
   getMessages,
   sendMessage,
-  createReminder,
+  proposeReminder,
   getConversationId,
   getActivePersonaForRole,
   subscribeStore,
 } from '../../services/api';
 import { formatArabicDateTime, inferArabicRegion } from '../../utils/imageValidation';
 import CaseViewer from './CaseViewer';
+import { VoiceMessagePlayer, VoiceMessageRecorder } from '../chat/VoiceMessage';
 
 export default function EngineerInbox() {
   const engineerPersona = getActivePersonaForRole('engineer');
@@ -41,6 +42,7 @@ export default function EngineerInbox() {
   const [remDueAt, setRemDueAt] = useState(() => new Date(Date.now() + 86400000).toISOString().slice(0, 16));
   const [remNotes, setRemNotes] = useState('');
   const [remSuccess, setRemSuccess] = useState('');
+  const [remError, setRemError] = useState('');
 
   const bottomRef = useRef(null);
 
@@ -122,6 +124,31 @@ export default function EngineerInbox() {
       setDraftText('');
       const updated = await getMessages(convId, 'engineer');
       setMessages(updated);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleVoiceSend = async (audioBlob) => {
+    if (!selectedContact) return;
+    setSending(true);
+    try {
+      const convId = getConversationId(
+        'engineer',
+        engineerPersona.id,
+        selectedContact.role,
+        selectedContact.id
+      );
+      await sendMessage({
+        conversationId: convId,
+        senderId: engineerPersona.id,
+        senderRole: 'engineer',
+        senderName: engineerPersona.name,
+        recipientId: selectedContact.id,
+        recipientRole: selectedContact.role,
+        audioBlob,
+      });
+      setMessages(await getMessages(convId, 'engineer'));
     } finally {
       setSending(false);
     }
@@ -229,6 +256,7 @@ export default function EngineerInbox() {
                         onClick={() => {
                           setShowReminderForm((v) => !v);
                           setRemSuccess('');
+                          setRemError('');
                         }}
                         className="inline-flex items-center gap-1 rounded-xl border border-[#2D6A4F]/30 bg-[#D8F3DC]/60 px-2.5 py-1 text-[11px] font-extrabold text-[#1B4332] hover:bg-[#D8F3DC]"
                       >
@@ -247,42 +275,51 @@ export default function EngineerInbox() {
                     {remSuccess}
                   </div>
                 )}
+                {remError && (
+                  <div className="mx-4 mt-3 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">
+                    {remError}
+                  </div>
+                )}
 
                 {showReminderForm && selectedContact.role === 'farmer' && (
                   <form
                     onSubmit={async (e) => {
                       e.preventDefault();
                       if (!remTitle.trim()) return;
-                      await createReminder({
-                        user_id: selectedContact.id,
-                        title: remTitle.trim(),
-                        category: remCategory,
-                        crop_type: remCrop,
-                        priority: remPriority,
-                        due_at: new Date(remDueAt).toISOString(),
-                        notes: remNotes.trim(),
-                        approved: false,
-                        proposed_by: engineerPersona.name,
-                      });
-                      const convId = getConversationId(
-                        'engineer',
-                        engineerPersona.id,
-                        'farmer',
-                        selectedContact.id
-                      );
-                      await sendMessage({
-                        conversationId: convId,
-                        senderId: engineerPersona.id,
-                        senderRole: 'engineer',
-                        senderName: engineerPersona.name,
-                        recipientId: selectedContact.id,
-                        recipientRole: 'farmer',
-                        text: `أرسلت لك تذكيراً مقترحاً: «${remTitle.trim()}» — يرجى الموافقة عليه من صفحة التذكيرات ليضاف إلى جدولك.`,
-                      });
-                      setRemTitle('');
-                      setRemNotes('');
-                      setShowReminderForm(false);
-                      setRemSuccess(`تم إرسال التذكير المقترح إلى ${selectedContact.name} بانتظار موافقته.`);
+                      setRemError('');
+                      try {
+                        await proposeReminder({
+                          user_id: selectedContact.id,
+                          title: remTitle.trim(),
+                          category: remCategory,
+                          crop_type: remCrop,
+                          priority: remPriority,
+                          due_at: new Date(remDueAt).toISOString(),
+                          notes: remNotes.trim(),
+                          proposed_by: engineerPersona.name,
+                        });
+                        const convId = getConversationId(
+                          'engineer',
+                          engineerPersona.id,
+                          'farmer',
+                          selectedContact.id
+                        );
+                        await sendMessage({
+                          conversationId: convId,
+                          senderId: engineerPersona.id,
+                          senderRole: 'engineer',
+                          senderName: engineerPersona.name,
+                          recipientId: selectedContact.id,
+                          recipientRole: 'farmer',
+                          text: `أرسلت لك تذكيراً مقترحاً: «${remTitle.trim()}» — يرجى الموافقة عليه من صفحة التذكيرات ليضاف إلى جدولك.`,
+                        });
+                        setRemTitle('');
+                        setRemNotes('');
+                        setShowReminderForm(false);
+                        setRemSuccess(`تم إرسال التذكير المقترح إلى ${selectedContact.name} بانتظار موافقته.`);
+                      } catch (error) {
+                        setRemError(error?.message || 'تعذر إرسال اقتراح التذكير.');
+                      }
                     }}
                     className="mx-4 mt-3 space-y-2.5 rounded-xl border border-[#2D6A4F]/25 bg-[#F8F9FA] p-3 text-xs"
                   >
@@ -375,7 +412,8 @@ export default function EngineerInbox() {
                               <span className="font-bold">{msg.senderName}</span>
                               <span>{formatArabicDateTime(msg.timestamp)}</span>
                             </div>
-                            <p className="leading-relaxed">{msg.text}</p>
+                            {msg.text && <p className="leading-relaxed">{msg.text}</p>}
+                            <VoiceMessagePlayer src={msg.audioUrl} />
 
                             {msg.scanAttachment && (
                               <button
@@ -427,6 +465,11 @@ export default function EngineerInbox() {
                     onChange={(e) => setDraftText(e.target.value)}
                     placeholder={`اكتب ردك لـ ${selectedContact.name}...`}
                     className="flex-1 rounded-xl border border-slate-200 bg-[#F8F9FA] px-3.5 py-2 text-xs text-[#1B4332] focus:border-[#2D6A4F] focus:bg-white focus:outline-none"
+                  />
+                  <VoiceMessageRecorder
+                    key={selectedContact.id}
+                    onSend={handleVoiceSend}
+                    disabled={sending}
                   />
                   <button
                     type="submit"
