@@ -44,15 +44,15 @@ PhytoNex is designed around multiple AI components:
 | Explainable AI | Visualize important image regions influencing predictions |
 | Uncertainty Detection | Handle low-confidence and unknown predictions |
 
-### Proposed Models
+### Current Classification Models
 
-- VGG16
-- MobileNet
+- EfficientNetB0 with separate crop-specific weights for corn, wheat, potato, and rice.
 - U-Net
 - DeepLabV3+
 - Grad-CAM
 
-The final model selection will depend on dataset quality, performance, and computational requirements.
+Each classifier uses its own class-label list and weights from `backend/weights/EfficientNetB0/`.
+U-Net, DeepLabV3+, and Grad-CAM remain potential future components.
 
 ## 📊 Datasets
 
@@ -111,7 +111,7 @@ phytonex/
 │   │   ├── recommendations.py← التوصيات العامة (من غير جرعات)
 │   │   ├── database.py       ← SQLite وجدول التشخيصات
 │   │   └── schemas.py        ← شكل الـ JSON (Pydantic)
-│   ├── weights/              ← model.pt و classes.json و meta.json (من كاجل)
+│   ├── weights/EfficientNetB0/ ← أوزان EfficientNetB0 وقوائم التصنيفات لكل محصول
 │   ├── tests/
 │   │   └── test_api.py
 │   ├── requirements.txt

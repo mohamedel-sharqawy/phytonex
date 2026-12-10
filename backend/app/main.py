@@ -111,6 +111,25 @@ def split_class_name(class_name: str) -> tuple[str, str]:
     disease = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", disease)  # BrownSpot -> Brown Spot
     return crop.replace("_", " "), disease
 
+
+def resolve_crop_type(crop_type: Optional[str], plant_id: Optional[str]) -> str:
+    selected_crop = crop_type.strip().lower() if crop_type else None
+    if selected_crop is None and plant_id:
+        selected_crop = next(
+            (
+                part.strip().lower()
+                for part in plant_id.split("|")
+                if part.strip().lower() in CROP_TYPES
+            ),
+            None,
+        )
+    if selected_crop is None:
+        raise AppError(400, "CROP_REQUIRED", "Select a crop before prediction")
+    if selected_crop not in CROP_TYPES:
+        raise AppError(400, "INVALID_CROP", "Unknown crop type")
+    return selected_crop
+
+
 # ---------- endpoints ----------
 
 @app.get("/health", response_model=HealthResponse)
@@ -125,6 +144,7 @@ def health():
 @app.post("/predict", response_model=PredictResponse)
 async def predict(
     file: UploadFile = File(...),
+    crop_type: Optional[str] = Form(None),
     plant_id: Optional[str] = Form(None),
     user: dict = Depends(auth.current_user),
 ):
@@ -153,6 +173,7 @@ async def predict(
             "NOT_A_PLANT",
             "We couldn't find a plant leaf in this image. Take a close, clear photo of a single leaf.",
         )
+    selected_crop = resolve_crop_type(crop_type, plant_id)
     image.thumbnail((1280, 1280))  # downscale large images before saving and inference
 
     # save image with a random name
@@ -161,7 +182,7 @@ async def predict(
     image_url = f"/uploads/{filename}"
 
     # Keep CPU-bound inference from blocking other ASGI requests.
-    out = await run_in_threadpool(model.predict, image)
+    out = await run_in_threadpool(model.predict, image, selected_crop)
     crop, disease = split_class_name(out.class_name)
     sev = None if out.is_uncertain else severity.estimate_severity(image, out.class_name)
     row = database.insert_diagnosis(

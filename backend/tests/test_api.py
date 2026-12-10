@@ -12,8 +12,13 @@ from app import database, main
 from tests.helpers import register
 
 rng = np.random.default_rng(0)
-CLASS_LABELS = json.loads(
-    (Path(__file__).parents[1] / "weights" / "classes.json").read_text(encoding="utf-8")
+CLASSES_BY_CROP = json.loads(
+    (
+        Path(__file__).parents[1]
+        / "weights"
+        / "EfficientNetB0"
+        / "classes.json"
+    ).read_text(encoding="utf-8")
 )
 
 
@@ -27,8 +32,12 @@ def make_png(size=512, low=0, high=255, blur=0) -> bytes:
     return buf.getvalue()
 
 
-def upload(client, data: bytes, name="leaf.png", content_type="image/png"):
-    return client.post("/predict", files={"file": (name, data, content_type)})
+def upload(client, data: bytes, name="leaf.png", content_type="image/png", crop_type="corn"):
+    return client.post(
+        "/predict",
+        files={"file": (name, data, content_type)},
+        data={"crop_type": crop_type},
+    )
 
 
 @pytest.fixture()
@@ -63,12 +72,12 @@ def test_predict_valid_image(client):
         "quality_warning", "created_at",
     ]:
         assert key in body
-    assert body["class_name"] in CLASS_LABELS
+    assert body["class_name"] in CLASSES_BY_CROP["corn"]
     assert 0 <= body["confidence"] <= 1
     assert len(body["top3"]) == 3
     assert body["top3"][0]["class_name"] == body["class_name"]
     assert body["top3"][0]["confidence"] == body["confidence"]
-    assert all(item["class_name"] in CLASS_LABELS for item in body["top3"])
+    assert all(item["class_name"] in CLASSES_BY_CROP["corn"] for item in body["top3"])
     assert [item["confidence"] for item in body["top3"]] == sorted(
         (item["confidence"] for item in body["top3"]), reverse=True
     )
@@ -87,9 +96,41 @@ def test_predict_with_plant_id(client):
     r = client.post(
         "/predict",
         files={"file": ("leaf.png", make_png(), "image/png")},
-        data={"plant_id": "plant-1"},
+        data={"plant_id": "plant-1", "crop_type": "corn"},
     )
     assert r.status_code == 200
+
+
+def test_predict_resolves_crop_from_legacy_plant_id(client):
+    response = client.post(
+        "/predict",
+        files={"file": ("leaf.png", make_png(), "image/png")},
+        data={"plant_id": "farmer-1|wheat|31.04,31.37|2026-12-09"},
+    )
+    assert response.status_code == 200
+    assert response.json()["class_name"] in CLASSES_BY_CROP["wheat"]
+
+
+@pytest.mark.parametrize("crop_type", ["corn", "wheat", "potato", "rice"])
+def test_predict_uses_selected_crop_classes(client, crop_type):
+    response = upload(client, make_png(), crop_type=crop_type)
+    assert response.status_code == 200
+    assert response.json()["class_name"] in CLASSES_BY_CROP[crop_type]
+
+
+def test_predict_rejects_unknown_crop(client):
+    response = upload(client, make_png(), crop_type="tomato")
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "INVALID_CROP"
+
+
+def test_predict_requires_crop_type(client):
+    response = client.post(
+        "/predict",
+        files={"file": ("leaf.png", make_png(), "image/png")},
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "CROP_REQUIRED"
 
 
 # ---------- /predict: errors ----------

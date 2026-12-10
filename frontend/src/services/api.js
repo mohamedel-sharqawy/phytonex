@@ -674,6 +674,7 @@ export async function predictLeafDisease({ file, cropType, latitude, longitude, 
   const farmerId = activeFarmer?.id || 'farmer_1';
   const formData = new FormData();
   formData.append('file', file);
+  formData.append('crop_type', cropType);
   // يقبل FastAPI الحقل plant_id ويخزنه في جدول diagnoses مع معرّف المزارع
   formData.append('plant_id', `${farmerId}|${cropType}|${latitude},${longitude}|${timestamp}`);
 

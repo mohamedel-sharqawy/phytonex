@@ -8,20 +8,33 @@ from PIL import Image
 
 from .schemas import ModelOutput, Top3Item
 
-MODEL_VERSION = "mock-0.1"
+MODEL_VERSION = "mock-efficientnetb0-0.2"
 UNCERTAIN_THRESHOLD = 0.60
-CLASSES_PATH = Path(__file__).resolve().parent.parent / "weights" / "classes.json"
+CLASSES_PATH = (
+    Path(__file__).resolve().parent.parent
+    / "weights"
+    / "EfficientNetB0"
+    / "classes.json"
+)
+CROP_TYPES = ("corn", "wheat", "potato", "rice")
 
 _loaded = False
-_classes: list[str] = []
+_classes: dict[str, list[str]] = {}
 
 
 def load_model() -> None:
     """Load the same class labels and ordering used by the real model."""
     global _loaded, _classes
-    _classes = json.loads(CLASSES_PATH.read_text(encoding="utf-8"))
-    if not _classes or len(_classes) != len(set(_classes)):
-        raise RuntimeError(f"Invalid or duplicate class labels in {CLASSES_PATH}")
+    classes = json.loads(CLASSES_PATH.read_text(encoding="utf-8"))
+    if not isinstance(classes, dict):
+        raise RuntimeError(f"Expected a crop-to-classes mapping in {CLASSES_PATH}")
+    for crop in CROP_TYPES:
+        labels = classes.get(crop)
+        if not isinstance(labels, list) or len(labels) < 3:
+            raise RuntimeError(f"Invalid class labels for {crop} in {CLASSES_PATH}")
+        if len(labels) != len(set(labels)):
+            raise RuntimeError(f"Duplicate class labels for {crop} in {CLASSES_PATH}")
+    _classes = {crop: classes[crop] for crop in CROP_TYPES}
     _loaded = True
 
 
@@ -29,7 +42,7 @@ def is_loaded() -> bool:
     return _loaded
 
 
-def predict(image: Image.Image) -> ModelOutput:
+def predict(image: Image.Image, crop_type: str) -> ModelOutput:
     """
     Takes a PIL image and returns a ModelOutput.
     The mock is deterministic: the same image always gives the same result,
@@ -42,10 +55,13 @@ def predict(image: Image.Image) -> ModelOutput:
     seed = int(hashlib.md5(small.tobytes()).hexdigest(), 16)
     rng = random.Random(seed)
 
-    names = rng.sample(_classes, min(3, len(_classes)))
+    if crop_type not in _classes:
+        raise ValueError(f"Unsupported crop type: {crop_type}")
+    classes = _classes[crop_type]
+    names = rng.sample(classes, min(3, len(classes)))
     top_conf = round(rng.uniform(0.35, 0.98), 4)
     rest = 1.0 - top_conf
-    other_conf = rest / (len(_classes) - 1)
+    other_conf = rest / (len(classes) - 1)
     top3 = [Top3Item(class_name=names[0], confidence=top_conf)]
     top3.extend(
         Top3Item(class_name=name, confidence=other_conf)
