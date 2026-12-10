@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from app import database, main
+from tests.helpers import register
 
 rng = np.random.default_rng(3)
 
@@ -23,6 +24,8 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "t.db")
     monkeypatch.setattr(main, "UPLOADS_DIR", tmp_path)
     with TestClient(main.app) as c:
+        c.farmer, _ = register(c, "f@test.com", ["farmer"])
+        c.researcher, _ = register(c, "r@test.com", ["researcher"])
         yield c
 
 
@@ -32,7 +35,8 @@ def contribute(client, data=None, **over):
             "consent_anonymous": "true", "consent_no_pii": "true"}
     form.update(over)
     return client.post("/api/v1/research/contribute",
-                       files={"file": ("a.png", data or png(), "image/png")}, data=form)
+                       files={"file": ("a.png", data or png(), "image/png")}, data=form,
+                       headers=client.farmer)
 
 
 def test_contribute_list_and_download(client, tmp_path):
@@ -42,11 +46,11 @@ def test_contribute_list_and_download(client, tmp_path):
     assert rec["publisher"] == "مُساهم مجهول"
     assert rec["image_url"].startswith("/uploads/research_")
 
-    items = client.get("/api/v1/research/dataset").json()
+    items = client.get("/api/v1/research/dataset", headers=client.researcher).json()
     assert items["total"] == 1 and items["items"][0]["id"] == rec["id"]
 
-    assert (tmp_path / rec["image_url"].split("/")[-1]).is_file()
-    d = client.get(rec["download_url"])
+    assert (tmp_path / rec["image_url"].split("?")[0].split("/")[-1]).is_file()
+    d = client.get(rec["download_url"])  # signed link, no header needed
     assert d.status_code == 200
     assert d.headers["content-type"] == "image/jpeg"
     assert "attachment" in d.headers["content-disposition"]
@@ -55,8 +59,8 @@ def test_contribute_list_and_download(client, tmp_path):
 def test_crop_filter(client):
     contribute(client)
     contribute(client, crop_type="rice")
-    assert client.get("/api/v1/research/dataset", params={"crop_type": "rice"}).json()["total"] == 1
-    assert client.get("/api/v1/research/dataset", params={"crop_type": "all"}).json()["total"] == 2
+    assert client.get("/api/v1/research/dataset", params={"crop_type": "rice"}, headers=client.researcher).json()["total"] == 1
+    assert client.get("/api/v1/research/dataset", params={"crop_type": "all"}, headers=client.researcher).json()["total"] == 2
 
 
 def test_requires_consent(client):
@@ -69,4 +73,7 @@ def test_rejects_bad_crop_and_small_image(client):
 
 
 def test_download_missing(client):
-    assert client.get("/api/v1/research/999/download").status_code == 404
+    from app import auth
+    url = auth.sign_path("/api/v1/research/999/download")
+    assert client.get(url).status_code == 404
+    assert client.get("/api/v1/research/999/download").status_code == 403

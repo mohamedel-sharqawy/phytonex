@@ -33,6 +33,58 @@ export const apiClient = axios.create({
   timeout: 15000,
 });
 
+// ---------- الجلسة (تسجيل الدخول) ----------
+const TOKEN_KEY = 'phytonex_token';
+let session = { token: null, user: null };
+try {
+  session.token = localStorage.getItem(TOKEN_KEY);
+} catch {
+  // storage unavailable
+}
+const sessionListeners = new Set();
+
+function setSession(token, user) {
+  session = { token, user };
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // ignore
+  }
+  sessionListeners.forEach((cb) => cb(user));
+}
+
+export function getSessionUser() {
+  return session.user;
+}
+
+export function subscribeSession(cb) {
+  sessionListeners.add(cb);
+  return () => sessionListeners.delete(cb);
+}
+
+apiClient.interceptors.request.use((config) => {
+  if (session.token) config.headers.Authorization = `Bearer ${session.token}`;
+  return config;
+});
+
+apiClient.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    // انتهت الجلسة: نعيد المستخدم لشاشة الدخول
+    if (err?.response?.status === 401 && session.token && !String(err.config?.url).includes('/auth/')) {
+      setSession(null, null);
+    }
+    return Promise.reject(err);
+  }
+);
+
+/** رسالة خطأ مفهومة من استجابة الخادم أو من انقطاع الاتصال */
+function apiErrorMessage(err, fallback) {
+  if (err?.response) return translateFastApiError(err) || fallback;
+  return 'تعذر الاتصال بالخادم. تأكد من تشغيل الخادم ثم أعد المحاولة.';
+}
+
 /**
  * المحاصيل الأربعة المدعومة في نموذج الذكاء الاصطناعي
  */
@@ -492,6 +544,9 @@ export function resetDemoStore() {
 }
 
 export function getConversationId(roleA, idA, roleB, idB) {
+  if (!useMockMode) {
+    return `conv_${Math.min(Number(idA), Number(idB))}_${Math.max(Number(idA), Number(idB))}`;
+  }
   // ربط ثابت بين أزواج المحادثة في النظام التجريبي
   if ((idA === 'farmer_1' && idB === 'eng_1') || (idA === 'eng_1' && idB === 'farmer_1')) {
     return 'conv_farmer_eng_1';
@@ -525,6 +580,9 @@ export function setActivePersonaId(role, id) {
 }
 
 export function getActivePersonaForRole(role) {
+  if (!useMockMode && session.user) {
+    return { id: session.user.id, name: session.user.name, role };
+  }
   const targetId = activePersonaByRole[role];
   return (
     store.contacts.find((c) => c.role === role && c.id === targetId) ||
@@ -569,6 +627,12 @@ function translateFastApiError(err) {
     NOT_A_PLANT:
       'لم يتم العثور على ورقة نبات واضحة في هذه الصورة. التقط صورة قريبة وواضحة لورقة واحدة.',
     INTERNAL_ERROR: 'حدث خطأ داخلي في خادم تحليل الصور. يرجى المحاولة لاحقاً.',
+    UNAUTHORIZED: 'انتهت الجلسة. يرجى تسجيل الدخول مرة أخرى.',
+    INVALID_CREDENTIALS: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+    EMAIL_TAKEN: 'يوجد حساب مسجل بهذا البريد الإلكتروني بالفعل.',
+    FORBIDDEN: 'غير مصرح لك بهذا الإجراء بالدور الحالي.',
+    INVALID_REQUEST: 'بيانات غير صالحة. تأكد من تعبئة الحقول (كلمة المرور 8 أحرف على الأقل).',
+    NOT_FOUND: 'العنصر المطلوب غير موجود.',
   };
   return map[code] || errObj.message || 'تعذر معالجة الصورة في الخادم.';
 }
@@ -679,12 +743,8 @@ export async function predictLeafDisease({ file, cropType, latitude, longitude, 
 
       return result;
     } catch (err) {
-      // إذا استجاب الخادم برفض تحقق (400 / 413 / 422 مثل NOT_A_PLANT أو LOW_QUALITY)، نُظهر الخطأ الحقيقي للمستخدم
-      if (err?.response) {
-        const arabicError = translateFastApiError(err);
-        throw new Error(arabicError || 'تعذر تحليل الصورة في خادم FastAPI.');
-      }
-      console.warn('FastAPI unreachable for /predict, falling back to mock prediction:', err.message);
+      // في الوضع المباشر نُظهر الخطأ الحقيقي (جودة، ليست نباتاً، جلسة منتهية، انقطاع الخادم)
+      throw new Error(apiErrorMessage(err, 'تعذر تحليل الصورة في خادم FastAPI.'));
     }
   }
 
@@ -763,6 +823,7 @@ export async function getDiagnosisHistory(limit = 12, offset = 0, userId = null)
           const isHealthy = item.disease.toLowerCase() === 'healthy';
           return {
             id: item.id,
+            class_name: item.class_name,
             crop: item.crop,
             crop_name_ar: CROP_LABEL_MAP[item.crop.toLowerCase()] || item.crop,
             disease: item.disease,
@@ -776,7 +837,7 @@ export async function getDiagnosisHistory(limit = 12, offset = 0, userId = null)
         }),
       };
     } catch (err) {
-      console.warn('FastAPI /history unavailable, using local scanHistory:', err.message);
+      throw new Error(apiErrorMessage(err, 'تعذر تحميل سجل الفحوصات.'));
     }
   }
 
@@ -851,11 +912,7 @@ export async function contributeResearchData({
       });
       return { ...data, record: data.record ? normalizeResearchRecord(data.record) : data.record };
     } catch (err) {
-      // رفض صريح من الخادم (جودة منخفضة، صورة تالفة...) يُعرض للمستخدم ولا يُحفظ محلياً
-      if (err?.response) {
-        throw new Error(translateFastApiError(err) || 'تعذر قبول المساهمة البحثية.');
-      }
-      console.warn('FastAPI /research/contribute unreachable, saving anonymized record locally:', err.message);
+      throw new Error(apiErrorMessage(err, 'تعذر قبول المساهمة البحثية.'));
     }
   }
 
@@ -909,7 +966,8 @@ export async function getResearchDataset(filters = {}) {
       });
       records = (Array.isArray(data) ? data : data.items || []).map(normalizeResearchRecord);
     } catch (err) {
-      console.warn('FastAPI /research/dataset fallback:', err.message);
+      if (err?.response?.status === 401) return [];
+      throw new Error(apiErrorMessage(err, 'تعذر تحميل البيانات البحثية.'));
     }
   }
 
@@ -943,7 +1001,7 @@ export async function getReminders() {
       const { data } = await apiClient.get('/api/v1/reminders');
       return data;
     } catch (err) {
-      console.warn('FastAPI /reminders fallback:', err.message);
+      throw new Error(apiErrorMessage(err, 'تعذر تحميل التذكيرات.'));
     }
   }
   return [...store.reminders].sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
@@ -955,7 +1013,7 @@ export async function createReminder(payload) {
       const { data } = await apiClient.post('/api/v1/reminders', payload);
       return data;
     } catch (err) {
-      console.warn('FastAPI POST /reminders fallback:', err.message);
+      throw new Error(apiErrorMessage(err, 'تعذر إنشاء التذكير.'));
     }
   }
 
@@ -991,7 +1049,7 @@ export async function updateReminder(id, patch) {
       const { data } = await apiClient.patch(`/api/v1/reminders/${id}`, patch);
       return data;
     } catch (err) {
-      console.warn('FastAPI PATCH /reminders fallback:', err.message);
+      throw new Error(apiErrorMessage(err, 'تعذر تحديث التذكير.'));
     }
   }
 
@@ -1011,6 +1069,14 @@ export async function updateReminder(id, patch) {
 }
 
 export async function deleteReminder(id) {
+  if (!useMockMode) {
+    try {
+      await apiClient.delete(`/api/v1/reminders/${id}`);
+      return { deleted: true };
+    } catch (err) {
+      throw new Error(apiErrorMessage(err, 'تعذر حذف التذكير.'));
+    }
+  }
   store = {
     ...store,
     reminders: store.reminders.filter((r) => r.id !== id),
@@ -1034,7 +1100,8 @@ export async function getContacts(currentRole) {
       const { data } = await apiClient.get('/api/v1/contacts', { params: { role: currentRole } });
       allContacts = Array.isArray(data) ? data : data.contacts || [];
     } catch (err) {
-      console.warn('FastAPI /contacts fallback:', err.message);
+      if (err?.response?.status === 401) return [];
+      throw new Error(apiErrorMessage(err, 'تعذر تحميل جهات الاتصال.'));
     }
   }
 
@@ -1054,13 +1121,49 @@ export async function getContacts(currentRole) {
 /**
  * 7. GET /api/v1/messages/{conversation_id} & POST /api/v1/messages
  */
+function mapLiveScan(s) {
+  const meta = BACKEND_CLASSES[s.class_name];
+  const cropKey = String(s.crop || '').toLowerCase();
+  const imageUrl = buildAbsoluteUploadUrl(s.image_url);
+  return {
+    id: s.diagnosis_id,
+    crop_type: cropKey,
+    crop_name_ar: meta?.crop_name_ar || CROP_LABEL_MAP[cropKey] || s.crop,
+    class_index: meta?.class_index ?? 0,
+    class_name_en: s.class_name,
+    class_name_ar: meta?.class_name_ar || s.class_name,
+    confidence: Number((Number(s.confidence || 0) * 100).toFixed(1)),
+    severity: s.severity,
+    image_hash: String(s.image_url || '').split('?')[0].split('/').pop()?.replace(/\.[^.]+$/, ''),
+    latitude: s.latitude ?? undefined,
+    longitude: s.longitude ?? undefined,
+    timestamp: s.timestamp,
+    imagePreviewUrl: imageUrl,
+    uploaded_image_url: imageUrl,
+    recommendations_ar: meta?.actions_ar || [],
+  };
+}
+
+function mapLiveMessage(m) {
+  return {
+    id: m.id,
+    senderId: m.sender_id,
+    senderRole: m.sender_role,
+    senderName: m.sender_name,
+    text: m.text,
+    timestamp: m.timestamp,
+    scanAttachment: m.scan ? mapLiveScan(m.scan) : null,
+  };
+}
+
 export async function getMessages(conversationId, currentRole) {
   if (!useMockMode) {
     try {
       const { data } = await apiClient.get(`/api/v1/messages/${conversationId}`);
-      return data;
+      return data.map(mapLiveMessage);
     } catch (err) {
-      console.warn('FastAPI /messages fallback:', err.message);
+      if (err?.response?.status === 401) return [];
+      throw new Error(apiErrorMessage(err, 'تعذر تحميل الرسائل.'));
     }
   }
 
@@ -1099,10 +1202,14 @@ export async function sendMessage({
 
   if (!useMockMode) {
     try {
-      const { data } = await apiClient.post('/api/v1/messages', payload);
-      return data;
+      const { data } = await apiClient.post('/api/v1/messages', {
+        recipient_id: Number(recipientId),
+        text,
+        diagnosis_id: scanAttachment?.id ?? null,
+      });
+      return mapLiveMessage(data);
     } catch (err) {
-      console.warn('FastAPI POST /messages fallback:', err.message);
+      throw new Error(apiErrorMessage(err, 'تعذر إرسال الرسالة.'));
     }
   }
 
@@ -1156,3 +1263,115 @@ export async function escalateCaseToResearcher({ engineer, researcher, scanAttac
     scanAttachment: anonymizedScan,
   });
 }
+
+
+/**
+ * 8. الحسابات والملف الشخصي وتبديل الدور
+ * POST /api/v1/auth/register | /auth/login | /auth/logout, GET/PATCH /api/v1/me,
+ * POST /api/v1/me/roles (إضافة دور) و /api/v1/me/active-role (تبديل الدور الحالي)
+ */
+let pollTimer = null;
+
+function startPolling() {
+  if (pollTimer) return;
+  // يحدّث المحادثات والبيانات القادمة من مستخدمين آخرين (استطلاع كل 8 ثوانٍ)
+  pollTimer = setInterval(() => {
+    if (!useMockMode && session.user) storeListeners.forEach((cb) => cb(store));
+  }, 8000);
+}
+
+function resetLocalCaches() {
+  // سجل الفحوصات المحلي خاص بالمستخدم السابق في نفس المتصفح
+  store = { ...store, scanHistory: [] };
+  persistStore();
+}
+
+/** يملأ قائمة "فحوصاتي الأخيرة" (لإرفاقها بالمحادثة) من سجل الخادم الخاص بالمستخدم */
+async function hydrateScanHistory() {
+  try {
+    const h = await getDiagnosisHistory(15, 0);
+    const scans = h.items.map((item) => {
+      const meta = BACKEND_CLASSES[item.class_name];
+      return {
+        id: item.id,
+        class_name_en: item.class_name,
+        class_name_ar: item.class_name_ar,
+        class_index: meta?.class_index ?? 0,
+        crop_type: String(item.crop).toLowerCase(),
+        crop_name_ar: item.crop_name_ar,
+        confidence: item.confidence,
+        is_uncertain: item.is_uncertain,
+        severity: item.severity,
+        image_hash: String(item.image_url || '').split('?')[0].split('/').pop()?.replace(/\.[^.]+$/, ''),
+        reference_image_url: item.image_url,
+        uploaded_image_url: item.image_url,
+        imagePreviewUrl: item.image_url,
+        summary_ar: meta?.summary_ar || '',
+        recommendations_ar: meta?.actions_ar || [],
+        timestamp: item.created_at,
+        source: 'live',
+      };
+    });
+    store = { ...store, scanHistory: scans };
+    persistStore();
+  } catch {
+    // القائمة اختيارية؛ نتجاهل الخطأ
+  }
+}
+
+async function authRequest(path, body) {
+  try {
+    const { data } = await apiClient.post(path, body);
+    resetLocalCaches();
+    setSession(data.token, data.user);
+    hydrateScanHistory();
+    startPolling();
+    return data.user;
+  } catch (err) {
+    throw new Error(apiErrorMessage(err, 'تعذر إكمال الطلب.'));
+  }
+}
+
+export const loginUser = ({ email, password }) => authRequest('/api/v1/auth/login', { email, password });
+export const registerUser = (payload) => authRequest('/api/v1/auth/register', payload);
+
+export async function restoreSession() {
+  if (!session.token) return null;
+  try {
+    const { data } = await apiClient.get('/api/v1/me');
+    setSession(session.token, data);
+    hydrateScanHistory();
+    startPolling();
+    return data;
+  } catch (err) {
+    // انتهت الجلسة أو الخادم غير متاح: نعود لشاشة الدخول
+    if (err?.response) setSession(null, null);
+    return null;
+  }
+}
+
+export async function logoutUser() {
+  const token = session.token;
+  // نمسح الجلسة محلياً أولاً حتى لا ترسل المكونات طلبات برمز انتهت صلاحيته
+  setSession(null, null);
+  resetLocalCaches();
+  try {
+    await apiClient.post('/api/v1/auth/logout', null, { headers: { Authorization: `Bearer ${token}` } });
+  } catch {
+    // الخروج المحلي تم في كل الأحوال
+  }
+}
+
+async function userRequest(method, path, body) {
+  try {
+    const { data } = await apiClient[method](path, body);
+    setSession(session.token, data);
+    return data;
+  } catch (err) {
+    throw new Error(apiErrorMessage(err, 'تعذر تحديث الملف الشخصي.'));
+  }
+}
+
+export const updateProfile = (patch) => userRequest('patch', '/api/v1/me', patch);
+export const addProfileRole = (role) => userRequest('post', '/api/v1/me/roles', { role });
+export const switchActiveRole = (role) => userRequest('post', '/api/v1/me/active-role', { role });

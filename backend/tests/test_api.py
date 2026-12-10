@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from PIL import Image, ImageFilter
 
 from app import database, main
+from tests.helpers import register
 
 rng = np.random.default_rng(0)
 
@@ -31,6 +32,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
     monkeypatch.setattr(main, "UPLOADS_DIR", tmp_path)
     with TestClient(main.app) as c:
+        c.headers.update(register(c, "farmer@test.com")[0])
         yield c
 
 

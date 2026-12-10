@@ -9,66 +9,92 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = BASE_DIR / "phytonex.db"
 
 SCHEMA = """
-CREATE TABLE IF NOT EXISTS diagnoses (
-    id              INTEGER PRIMARY KEY AUTOINCREMENT,
-    plant_id        TEXT,
-    class_name      TEXT NOT NULL,
-    crop            TEXT NOT NULL,
-    disease         TEXT NOT NULL,
-    confidence      REAL NOT NULL,
-    is_uncertain    INTEGER NOT NULL,
-    severity        TEXT,
-    image_url       TEXT NOT NULL,
-    heatmap_url     TEXT,
-    quality_warning TEXT,
-    created_at      TEXT NOT NULL
+CREATE TABLE IF NOT EXISTS users (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    name           TEXT NOT NULL,
+    email          TEXT NOT NULL UNIQUE,
+    password_hash  TEXT NOT NULL,
+    active_role    TEXT NOT NULL,
+    region         TEXT,
+    title          TEXT,
+    specialty      TEXT,
+    last_seen      TEXT,
+    created_at     TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS idx_diagnoses_created ON diagnoses(created_at DESC);
 
-CREATE TABLE IF NOT EXISTS research_dataset (
-    id                 TEXT PRIMARY KEY,
-    publisher          TEXT NOT NULL DEFAULT 'مُساهم مجهول',
-    crop_type          TEXT NOT NULL,
-    crop_name_ar       TEXT NOT NULL,
-    predicted_class_ar TEXT NOT NULL,
-    image_hash         TEXT NOT NULL,
-    latitude           REAL NOT NULL,
-    longitude          REAL NOT NULL,
-    region_ar          TEXT NOT NULL,
-    timestamp          TEXT NOT NULL,
-    dimensions         TEXT NOT NULL,
-    quality_verified   INTEGER NOT NULL DEFAULT 1,
-    consent_anonymous  INTEGER NOT NULL DEFAULT 1,
-    consent_no_pii     INTEGER NOT NULL DEFAULT 1,
-    image_url          TEXT NOT NULL
+CREATE TABLE IF NOT EXISTS user_roles (
+    user_id  INTEGER NOT NULL REFERENCES users(id),
+    role     TEXT NOT NULL,
+    PRIMARY KEY (user_id, role)
 );
+
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash  TEXT PRIMARY KEY,
+    user_id     INTEGER NOT NULL REFERENCES users(id),
+    expires_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS diagnoses (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id        INTEGER REFERENCES users(id),
+    plant_id       TEXT,
+    class_name     TEXT NOT NULL,
+    crop           TEXT NOT NULL,
+    disease        TEXT NOT NULL,
+    confidence     REAL NOT NULL,
+    is_uncertain   INTEGER NOT NULL,
+    severity       TEXT,
+    image_url      TEXT NOT NULL,
+    heatmap_url    TEXT,
+    quality_warning TEXT,
+    created_at     TEXT NOT NULL
+);
+
+-- No user_id here on purpose: research samples are anonymous.
+CREATE TABLE IF NOT EXISTS research_samples (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    crop_type    TEXT NOT NULL,
+    latitude     REAL,
+    longitude    REAL,
+    captured_at  TEXT,
+    image_url    TEXT NOT NULL,
+    image_hash   TEXT NOT NULL,
+    dimensions   TEXT NOT NULL,
+    created_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_research_created ON research_samples(created_at DESC);
 
 CREATE TABLE IF NOT EXISTS reminders (
-    id          TEXT PRIMARY KEY,
-    user_id     TEXT NOT NULL DEFAULT 'farmer_1',
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES users(id),
     title       TEXT NOT NULL,
     category    TEXT NOT NULL,
-    category_ar TEXT NOT NULL,
     crop_type   TEXT NOT NULL,
     due_at      TEXT NOT NULL,
     priority    TEXT NOT NULL,
     completed   INTEGER NOT NULL DEFAULT 0,
-    notes       TEXT DEFAULT ''
+    notes       TEXT NOT NULL DEFAULT '',
+    created_at  TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_reminders_user ON reminders(user_id);
 
 CREATE TABLE IF NOT EXISTS messages (
-    id              TEXT PRIMARY KEY,
-    conversation_id TEXT NOT NULL,
-    sender_id       TEXT NOT NULL,
-    sender_role     TEXT NOT NULL,
-    sender_name     TEXT NOT NULL,
-    recipient_id    TEXT NOT NULL,
-    text            TEXT NOT NULL,
-    scan_attachment TEXT,
-    timestamp       TEXT NOT NULL
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id  TEXT NOT NULL,
+    sender_id        INTEGER NOT NULL REFERENCES users(id),
+    sender_role      TEXT NOT NULL,
+    recipient_id     INTEGER NOT NULL REFERENCES users(id),
+    text             TEXT NOT NULL,
+    diagnosis_id     INTEGER REFERENCES diagnoses(id),
+    scan_json        TEXT,
+    created_at       TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, timestamp ASC);
+CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, id);
 """
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
 
 @contextmanager
@@ -85,10 +111,120 @@ def get_conn():
 def init_db() -> None:
     with get_conn() as conn:
         conn.executescript(SCHEMA)
+        # databases created before accounts existed have no diagnoses.user_id
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(diagnoses)")}
+        if "user_id" not in cols:
+            conn.execute("ALTER TABLE diagnoses ADD COLUMN user_id INTEGER REFERENCES users(id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_diagnoses_user ON diagnoses(user_id, created_at DESC)")
 
+
+# ---------- users, roles, sessions ----------
+
+def _user_with_roles(conn, row) -> Optional[dict]:
+    if row is None:
+        return None
+    user = dict(row)
+    user["roles"] = [
+        r["role"]
+        for r in conn.execute("SELECT role FROM user_roles WHERE user_id = ? ORDER BY role", (user["id"],))
+    ]
+    return user
+
+
+def create_user(*, name: str, email: str, password_hash: str, roles: list[str],
+                region: Optional[str], title: Optional[str], specialty: Optional[str]) -> dict:
+    with get_conn() as conn:
+        cur = conn.execute(
+            """INSERT INTO users (name, email, password_hash, active_role, region, title, specialty, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (name, email, password_hash, roles[0], region, title, specialty, _now()),
+        )
+        conn.executemany(
+            "INSERT INTO user_roles (user_id, role) VALUES (?, ?)",
+            [(cur.lastrowid, r) for r in roles],
+        )
+        row = conn.execute("SELECT * FROM users WHERE id = ?", (cur.lastrowid,)).fetchone()
+        return _user_with_roles(conn, row)
+
+
+def get_user(user_id: int) -> Optional[dict]:
+    with get_conn() as conn:
+        return _user_with_roles(conn, conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone())
+
+
+def get_user_by_email(email: str) -> Optional[dict]:
+    with get_conn() as conn:
+        return _user_with_roles(conn, conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone())
+
+
+def update_user(user_id: int, **fields) -> dict:
+    allowed = {"name", "region", "title", "specialty", "active_role"}
+    fields = {k: v for k, v in fields.items() if k in allowed}
+    with get_conn() as conn:
+        if fields:
+            sets = ", ".join(f"{k} = ?" for k in fields)
+            conn.execute(f"UPDATE users SET {sets} WHERE id = ?", (*fields.values(), user_id))
+        return _user_with_roles(conn, conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone())
+
+
+def add_user_role(user_id: int, role: str) -> dict:
+    with get_conn() as conn:
+        conn.execute("INSERT OR IGNORE INTO user_roles (user_id, role) VALUES (?, ?)", (user_id, role))
+        return _user_with_roles(conn, conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone())
+
+
+def touch_user(user_id: int) -> None:
+    """Record activity, at most once a minute, so we can show who is online."""
+    now = _now()
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE users SET last_seen = ? WHERE id = ? AND (last_seen IS NULL OR last_seen < ?)",
+            (now, user_id, datetime.now(timezone.utc).replace(second=0, microsecond=0).isoformat()),
+        )
+
+
+def insert_session(token_hash: str, user_id: int, expires_at: str) -> None:
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
+            (token_hash, user_id, expires_at),
+        )
+
+
+def delete_session(token_hash: str) -> None:
+    with get_conn() as conn:
+        conn.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))
+
+
+def get_user_by_session(token_hash: str) -> Optional[dict]:
+    with get_conn() as conn:
+        row = conn.execute(
+            """SELECT u.*, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id
+               WHERE s.token_hash = ?""",
+            (token_hash,),
+        ).fetchone()
+        return _user_with_roles(conn, row)
+
+
+def list_users_with_role(roles: set[str], exclude_user_id: int) -> list[dict]:
+    """One entry per (user, role), so someone with two roles shows up under both."""
+    marks = ",".join("?" * len(roles))
+    with get_conn() as conn:
+        rows = conn.execute(
+            f"""SELECT u.id, u.name, u.region, u.title, u.specialty, u.last_seen, r.role
+                FROM users u JOIN user_roles r ON r.user_id = u.id
+                WHERE r.role IN ({marks}) AND u.id != ?
+                ORDER BY u.name""",
+            (*sorted(roles), exclude_user_id),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+# ---------- diagnoses ----------
 
 def insert_diagnosis(
     *,
+    user_id: int,
     class_name: str,
     crop: str,
     disease: str,
@@ -100,190 +236,193 @@ def insert_diagnosis(
     quality_warning: Optional[str] = None,
     plant_id: Optional[str] = None,
 ) -> dict:
-    created_at = datetime.now(timezone.utc).isoformat()
     with get_conn() as conn:
         cur = conn.execute(
             """
             INSERT INTO diagnoses
-              (plant_id, class_name, crop, disease, confidence, is_uncertain,
+              (user_id, plant_id, class_name, crop, disease, confidence, is_uncertain,
                severity, image_url, heatmap_url, quality_warning, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                plant_id, class_name, crop, disease, confidence,
+                user_id, plant_id, class_name, crop, disease, confidence,
                 int(is_uncertain), severity, image_url, heatmap_url,
-                quality_warning, created_at,
+                quality_warning, _now(),
             ),
         )
+        row = conn.execute("SELECT * FROM diagnoses WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return dict(row)
+
+
+def list_diagnoses(user_id: int, limit: int = 20, offset: int = 0) -> list[dict]:
+    with get_conn() as conn:
+        rows = conn.execute(
+            """SELECT * FROM diagnoses WHERE user_id = ?
+               ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?""",
+            (user_id, limit, offset),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def count_diagnoses(user_id: int) -> int:
+    with get_conn() as conn:
+        return conn.execute("SELECT COUNT(*) FROM diagnoses WHERE user_id = ?", (user_id,)).fetchone()[0]
+
+
+def get_diagnosis(diagnosis_id: int) -> Optional[dict]:
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM diagnoses WHERE id = ?", (diagnosis_id,)).fetchone()
+    return dict(row) if row else None
+
+
+# ---------- research samples (anonymous) ----------
+
+def insert_research_sample(
+    *,
+    crop_type: str,
+    latitude: Optional[float],
+    longitude: Optional[float],
+    captured_at: Optional[str],
+    image_url: str,
+    image_hash: str,
+    dimensions: str,
+) -> dict:
+    with get_conn() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO research_samples
+              (crop_type, latitude, longitude, captured_at, image_url,
+               image_hash, dimensions, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (crop_type, latitude, longitude, captured_at, image_url,
+             image_hash, dimensions, _now()),
+        )
         row = conn.execute(
-            "SELECT * FROM diagnoses WHERE id = ?", (cur.lastrowid,)
+            "SELECT * FROM research_samples WHERE id = ?", (cur.lastrowid,)
         ).fetchone()
     return dict(row)
 
 
-def list_diagnoses(limit: int = 20, offset: int = 0, user_id: Optional[str] = None) -> list[dict]:
+def list_research_samples(
+    crop_type: Optional[str] = None, limit: int = 100, offset: int = 0
+) -> list[dict]:
+    sql = "SELECT * FROM research_samples"
+    params: list = []
+    if crop_type:
+        sql += " WHERE crop_type = ?"
+        params.append(crop_type)
+    sql += " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?"
+    params += [limit, offset]
     with get_conn() as conn:
-        if user_id:
-            rows = conn.execute(
-                "SELECT * FROM diagnoses WHERE plant_id LIKE ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
-                (f"{user_id}|%", limit, offset),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                "SELECT * FROM diagnoses ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
-                (limit, offset),
-            ).fetchall()
-    return [dict(r) for r in rows]
+        return [dict(r) for r in conn.execute(sql, params).fetchall()]
 
 
-def count_diagnoses(user_id: Optional[str] = None) -> int:
+def count_research_samples(crop_type: Optional[str] = None) -> int:
+    sql, params = "SELECT COUNT(*) FROM research_samples", []
+    if crop_type:
+        sql += " WHERE crop_type = ?"
+        params.append(crop_type)
     with get_conn() as conn:
-        if user_id:
-            return conn.execute(
-                "SELECT COUNT(*) FROM diagnoses WHERE plant_id LIKE ?", (f"{user_id}|%",)
-            ).fetchone()[0]
-        return conn.execute("SELECT COUNT(*) FROM diagnoses").fetchone()[0]
+        return conn.execute(sql, params).fetchone()[0]
 
 
-# ---------- research dataset ----------
-
-def insert_research_record(record: dict) -> dict:
+def get_research_sample(sample_id: int) -> Optional[dict]:
     with get_conn() as conn:
-        conn.execute(
-            """
-            INSERT INTO research_dataset
-              (id, publisher, crop_type, crop_name_ar, predicted_class_ar, image_hash,
-               latitude, longitude, region_ar, timestamp, dimensions, quality_verified,
-               consent_anonymous, consent_no_pii, image_url)
-            VALUES (?, 'مُساهم مجهول', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 1, ?)
-            """,
-            (
-                record["id"], record["crop_type"], record["crop_name_ar"],
-                record["predicted_class_ar"], record["image_hash"],
-                record["latitude"], record["longitude"], record["region_ar"],
-                record["timestamp"], record["dimensions"], record["image_url"],
-            ),
-        )
-    return {**record, "publisher": "مُساهم مجهول"}
-
-
-def list_research_records(crop_type: Optional[str] = None, search: Optional[str] = None) -> list[dict]:
-    with get_conn() as conn:
-        rows = conn.execute(
-            "SELECT * FROM research_dataset ORDER BY timestamp DESC"
-        ).fetchall()
-    items = []
-    for r in rows:
-        d = dict(r)
-        d["publisher"] = "مُساهم مجهول"
-        d["quality_verified"] = bool(d["quality_verified"])
-        d["consent_anonymous"] = bool(d["consent_anonymous"])
-        d["consent_no_pii"] = bool(d["consent_no_pii"])
-        if crop_type and crop_type != "all" and d["crop_type"] != crop_type:
-            continue
-        if search:
-            q = search.strip().lower()
-            hay = f"{d['crop_name_ar']} {d['region_ar']} {d['image_hash']} {d['predicted_class_ar']}".lower()
-            if q not in hay:
-                continue
-        items.append(d)
-    return items
+        row = conn.execute(
+            "SELECT * FROM research_samples WHERE id = ?", (sample_id,)
+        ).fetchone()
+    return dict(row) if row else None
 
 
 # ---------- reminders ----------
 
-def list_reminders(user_id: Optional[str] = None) -> list[dict]:
+def list_reminders(user_id: int) -> list[dict]:
     with get_conn() as conn:
-        if user_id:
-            rows = conn.execute(
-                "SELECT * FROM reminders WHERE user_id = ? ORDER BY due_at ASC", (user_id,)
-            ).fetchall()
-        else:
-            rows = conn.execute("SELECT * FROM reminders ORDER BY due_at ASC").fetchall()
-    return [{**dict(r), "completed": bool(r["completed"])} for r in rows]
+        rows = conn.execute(
+            "SELECT * FROM reminders WHERE user_id = ? ORDER BY due_at", (user_id,)
+        ).fetchall()
+    return [dict(r) for r in rows]
 
 
-def insert_reminder(rem: dict) -> dict:
+def get_reminder(user_id: int, reminder_id: int) -> Optional[dict]:
     with get_conn() as conn:
-        conn.execute(
-            """
-            INSERT INTO reminders (id, user_id, title, category, category_ar, crop_type, due_at, priority, completed, notes)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                rem["id"], rem.get("user_id", "farmer_1"), rem["title"], rem["category"],
-                rem["category_ar"], rem["crop_type"], rem["due_at"], rem["priority"],
-                int(rem.get("completed", False)), rem.get("notes", ""),
-            ),
+        row = conn.execute(
+            "SELECT * FROM reminders WHERE id = ? AND user_id = ?", (reminder_id, user_id)
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def insert_reminder(user_id: int, *, title: str, category: str, crop_type: str,
+                    due_at: str, priority: str, notes: str) -> dict:
+    with get_conn() as conn:
+        cur = conn.execute(
+            """INSERT INTO reminders (user_id, title, category, crop_type, due_at, priority, notes, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (user_id, title, category, crop_type, due_at, priority, notes, _now()),
         )
-    return {**rem, "completed": bool(rem.get("completed", False))}
+        row = conn.execute("SELECT * FROM reminders WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return dict(row)
 
 
-def update_reminder(rem_id: str, patch: dict) -> Optional[dict]:
-    allowed = {k: v for k, v in patch.items() if k in {"completed", "title", "priority", "due_at", "notes"}}
-    if not allowed:
-        return None
-    if "completed" in allowed:
-        allowed["completed"] = int(bool(allowed["completed"]))
-    sets = ", ".join(f"{k} = ?" for k in allowed)
-    vals = list(allowed.values()) + [rem_id]
+def update_reminder(user_id: int, reminder_id: int, **fields) -> Optional[dict]:
+    allowed = {"title", "category", "crop_type", "due_at", "priority", "notes", "completed"}
+    fields = {k: (int(v) if k == "completed" else v) for k, v in fields.items() if k in allowed}
     with get_conn() as conn:
-        conn.execute(f"UPDATE reminders SET {sets} WHERE id = ?", vals)
-        row = conn.execute("SELECT * FROM reminders WHERE id = ?", (rem_id,)).fetchone()
-    return {**dict(row), "completed": bool(row["completed"])} if row else None
+        if fields:
+            sets = ", ".join(f"{k} = ?" for k in fields)
+            conn.execute(
+                f"UPDATE reminders SET {sets} WHERE id = ? AND user_id = ?",
+                (*fields.values(), reminder_id, user_id),
+            )
+        row = conn.execute(
+            "SELECT * FROM reminders WHERE id = ? AND user_id = ?", (reminder_id, user_id)
+        ).fetchone()
+    return dict(row) if row else None
 
 
-def delete_reminder(rem_id: str) -> bool:
+def delete_reminder(user_id: int, reminder_id: int) -> bool:
     with get_conn() as conn:
-        cur = conn.execute("DELETE FROM reminders WHERE id = ?", (rem_id,))
-    return cur.rowcount > 0
+        cur = conn.execute("DELETE FROM reminders WHERE id = ? AND user_id = ?", (reminder_id, user_id))
+        return cur.rowcount > 0
 
 
 # ---------- messages ----------
 
+def insert_message(*, conversation_id: str, sender_id: int, sender_role: str, recipient_id: int,
+                   text: str, diagnosis_id: Optional[int], scan: Optional[dict]) -> dict:
+    with get_conn() as conn:
+        cur = conn.execute(
+            """INSERT INTO messages
+                 (conversation_id, sender_id, sender_role, recipient_id, text, diagnosis_id, scan_json, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (conversation_id, sender_id, sender_role, recipient_id, text, diagnosis_id,
+             json.dumps(scan, ensure_ascii=False) if scan else None, _now()),
+        )
+        row = conn.execute("SELECT * FROM messages WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return dict(row)
+
+
 def list_messages(conversation_id: str) -> list[dict]:
+    """Messages joined with the sender's name and the attached diagnosis image (if any)."""
     with get_conn() as conn:
         rows = conn.execute(
-            "SELECT * FROM messages WHERE conversation_id = ? ORDER BY timestamp ASC",
+            """SELECT m.*, u.name AS sender_name, d.image_url AS diagnosis_image
+               FROM messages m
+               JOIN users u ON u.id = m.sender_id
+               LEFT JOIN diagnoses d ON d.id = m.diagnosis_id
+               WHERE m.conversation_id = ? ORDER BY m.id""",
             (conversation_id,),
         ).fetchall()
-    out = []
-    for r in rows:
-        d = dict(r)
-        out.append({
-            "id": d["id"],
-            "senderId": d["sender_id"],
-            "senderRole": d["sender_role"],
-            "senderName": d["sender_name"],
-            "recipientId": d["recipient_id"],
-            "text": d["text"],
-            "timestamp": d["timestamp"],
-            "scanAttachment": json.loads(d["scan_attachment"]) if d["scan_attachment"] else None,
-        })
-    return out
+    return [dict(r) for r in rows]
 
 
-def insert_message(msg: dict) -> dict:
+def user_has_seen_diagnosis(user_id: int, diagnosis_id: int) -> bool:
+    """True if a diagnosis was attached to a message this user sent or received.
+    This is what lets an engineer forward a farmer's case to a researcher."""
     with get_conn() as conn:
-        conn.execute(
-            """
-            INSERT INTO messages (id, conversation_id, sender_id, sender_role, sender_name, recipient_id, text, scan_attachment, timestamp)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                msg["id"], msg["conversation_id"], msg["sender_id"], msg["sender_role"],
-                msg["sender_name"], msg["recipient_id"], msg["text"],
-                json.dumps(msg["scan_attachment"], ensure_ascii=False) if msg.get("scan_attachment") else None,
-                msg["timestamp"],
-            ),
-        )
-    return {
-        "id": msg["id"],
-        "senderId": msg["sender_id"],
-        "senderRole": msg["sender_role"],
-        "senderName": msg["sender_name"],
-        "recipientId": msg["recipient_id"],
-        "text": msg["text"],
-        "timestamp": msg["timestamp"],
-        "scanAttachment": msg.get("scan_attachment"),
-    }
+        return conn.execute(
+            """SELECT 1 FROM messages
+               WHERE diagnosis_id = ? AND (sender_id = ? OR recipient_id = ?) LIMIT 1""",
+            (diagnosis_id, user_id, user_id),
+        ).fetchone() is not None

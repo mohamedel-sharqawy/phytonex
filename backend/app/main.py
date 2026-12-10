@@ -1,5 +1,6 @@
 import hashlib
 import io
+import logging
 import os
 import re
 import uuid
@@ -7,21 +8,30 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, File, Form, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from . import database, model, quality, recommendations, severity
+from . import auth, database, model, quality, recommendations, severity
+from .errors import AppError
 from .plant_filter import check_is_plant
 from .schemas import (
     HealthResponse,
     HistoryResponse,
+    LoginBody,
+    MessageBody,
     PredictResponse,
+    ProfilePatch,
+    RegisterBody,
+    ReminderBody,
+    ReminderPatch,
+    RoleBody,
     Top3Item,
 )
+
+log = logging.getLogger("phytonex")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 UPLOADS_DIR = BASE_DIR / "uploads"
@@ -34,13 +44,6 @@ CROP_TYPES = {"corn", "wheat", "potato", "rice"}
 CORS_ORIGINS = os.getenv(
     "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
 ).split(",")
-
-
-class AppError(Exception):
-    def __init__(self, status: int, code: str, message: str):
-        self.status = status
-        self.code = code
-        self.message = message
 
 
 @asynccontextmanager
@@ -59,9 +62,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
-
-
 # ---------- unified error format ----------
 
 def error_json(status: int, code: str, message: str) -> JSONResponse:
@@ -78,11 +78,15 @@ async def app_error_handler(request: Request, exc: AppError):
 
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(request: Request, exc: RequestValidationError):
-    return error_json(400, "INVALID_IMAGE", "Invalid request: a 'file' field is required")
+    if any("file" in err.get("loc", ()) for err in exc.errors()):
+        return error_json(400, "INVALID_IMAGE", "Invalid request: a 'file' field is required")
+    fields = ", ".join(sorted({str(e["loc"][-1]) for e in exc.errors() if e.get("loc")}))
+    return error_json(400, "INVALID_REQUEST", f"Invalid or missing fields: {fields}")
 
 
 @app.exception_handler(Exception)
 async def unexpected_error_handler(request: Request, exc: Exception):
+    log.exception("unhandled error")
     return error_json(500, "INTERNAL_ERROR", "Something went wrong on the server")
 
 
@@ -110,6 +114,7 @@ def health():
 async def predict(
     file: UploadFile = File(...),
     plant_id: Optional[str] = Form(None),
+    user: dict = Depends(auth.current_user),
 ):
     if file.content_type not in ALLOWED_TYPES:
         raise AppError(400, "INVALID_IMAGE", "Only JPG and PNG images are allowed")
@@ -148,6 +153,7 @@ async def predict(
     crop, disease = split_class_name(out.class_name)
     sev = None if out.is_uncertain else severity.estimate_severity(image, out.class_name)
     row = database.insert_diagnosis(
+        user_id=user["id"],
         class_name=out.class_name,
         crop=crop,
         disease=disease,
@@ -170,8 +176,8 @@ async def predict(
         is_uncertain=out.is_uncertain,
         top3=[Top3Item(**t.model_dump()) for t in out.top3],
         severity=row["severity"],
-        image_url=row["image_url"],
-        heatmap_url=row["heatmap_url"],
+        image_url=auth.sign_path(row["image_url"]),
+        heatmap_url=auth.sign_path(row["heatmap_url"]),
         recommendation=rec,
         quality_warning=row["quality_warning"],
         created_at=row["created_at"],
@@ -182,171 +188,18 @@ async def predict(
 def history(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
-    user_id: Optional[str] = Query(None),
+    user: dict = Depends(auth.current_user),
 ):
-    return HistoryResponse(
-        total=database.count_diagnoses(user_id=user_id),
-        items=database.list_diagnoses(limit=limit, offset=offset, user_id=user_id),
-    )
-
-
-# ---------- collaboration & research endpoints ----------
-
-CONTACTS_REGISTRY = [
-    {"id": "eng_1", "role": "engineer", "name": "م. سارة المنصوري", "title": "مهندسة زراعية — أخصائية أمراض الحبوب والذرة", "region": "الدقهلية — شرق الدلتا", "specialty": "الذرة والقمح", "online": True, "experienceYears": 9},
-    {"id": "eng_2", "role": "engineer", "name": "م. كريم الشاذلي", "title": "مهندس استشاري — وقاية البطاطس والخضروات", "region": "البحيرة — النوبارية", "specialty": "البطاطس والآفات الفطرية", "online": True, "experienceYears": 12},
-    {"id": "eng_3", "role": "engineer", "name": "م. ندى الهواري", "title": "مهندسة زراعية — خبيرة الأرز وأنظمة الري", "region": "كفر الشيخ", "specialty": "الأرز والتسميد المتوازن", "online": False, "experienceYears": 7},
-    {"id": "farmer_1", "role": "farmer", "name": "الحاج محمود عبد السلام", "title": "مزارع — حقول الذرة والقمح", "region": "الدقهلية — المنصورة", "specialty": "الذرة • القمح", "online": True, "farmSize": "14 فدان"},
-    {"id": "farmer_2", "role": "farmer", "name": "أحمد سليمان الفقي", "title": "مزارع — مزارع البطاطس", "region": "البحيرة — وادي النطرون", "specialty": "البطاطس", "online": True, "farmSize": "22 فدان"},
-    {"id": "farmer_3", "role": "farmer", "name": "طارق المنشاوي", "title": "مزارع — حقول الأرز والقمح", "region": "كفر الشيخ — دسوق", "specialty": "الأرز • القمح", "online": False, "farmSize": "9 فدان"},
-    {"id": "res_1", "role": "researcher", "name": "د. طارق زيدان", "title": "باحث رئيسي — الذكاء الاصطناعي وأمراض المحاصيل", "region": "مركز البحوث الزراعية", "specialty": "النمذجة الوبائية والرؤية الحاسوبية", "online": True},
-    {"id": "res_2", "role": "researcher", "name": "د. ليلى عبد الرحمن", "title": "باحثة دكتوراه — أمراض النبات والمناعة الوراثية", "region": "معهد بحوث أمراض النبات", "specialty": "الفطريات المقاومة للمحاصيل", "online": True},
-]
-
-CROP_NAMES_AR = {"corn": "الذرة", "wheat": "القمح", "potato": "البطاطس", "rice": "الأرز"}
-
-
-@app.post("/api/v1/research/contribute")
-async def research_contribute(
-    file: UploadFile = File(...),
-    crop_type: str = Form(...),
-    latitude: float = Form(...),
-    longitude: float = Form(...),
-    timestamp: str = Form(...),
-    consent_anonymous: str = Form(...),
-    consent_no_pii: str = Form(...),
-    quality_verified: str = Form(...),
-):
-    if consent_anonymous.lower() != "true" or consent_no_pii.lower() != "true" or quality_verified.lower() != "true":
-        raise AppError(422, "CONSENT_REQUIRED", "All privacy and quality consent flags must be true")
-    if file.content_type not in ALLOWED_TYPES:
-        raise AppError(400, "INVALID_IMAGE", "Only JPG and PNG images are allowed")
-    data = await file.read()
-    if len(data) > MAX_FILE_SIZE:
-        raise AppError(413, "FILE_TOO_LARGE", "Image is larger than 5 MB")
-    try:
-        image = Image.open(io.BytesIO(data))
-        image.load()
-        image = image.convert("RGB")
-    except (UnidentifiedImageError, OSError):
-        raise AppError(400, "INVALID_IMAGE", "File is not a valid image")
-    if min(image.size) < 224:
-        raise AppError(422, "LOW_QUALITY", "Image must be at least 224x224 pixels")
-
-    research_dir = UPLOADS_DIR / "research"
-    research_dir.mkdir(exist_ok=True)
-    img_hash = f"sha256_{uuid.uuid4().hex[:12]}"
-    filename = f"{img_hash}.jpg"
-    image.save(research_dir / filename, format="JPEG", quality=92)
-
-    record = database.insert_research_record({
-        "id": f"ds_{uuid.uuid4().hex[:10]}",
-        "crop_type": crop_type,
-        "crop_name_ar": CROP_NAMES_AR.get(crop_type, crop_type),
-        "predicted_class_ar": "عينة حقلية قيد المراجعة البحثية",
-        "image_hash": img_hash,
-        "latitude": latitude,
-        "longitude": longitude,
-        "region_ar": f"منطقة زراعية ({latitude:.2f}°، {longitude:.2f}°)",
-        "timestamp": timestamp,
-        "dimensions": f"{image.size[0]} × {image.size[1]} بكسل",
-        "image_url": f"/uploads/research/{filename}",
-    })
-    return {
-        "status": "accepted",
-        "message_ar": "تمت إضافة العينة بنجاح إلى قاعدة البيانات البحثية بهوية مجهولة تماماً.",
-        "record": record,
-    }
-
-
-@app.get("/api/v1/research/dataset")
-def research_dataset(
-    crop_type: Optional[str] = Query(None),
-    search: Optional[str] = Query(None),
-):
-    return database.list_research_records(crop_type=crop_type, search=search)
-
-
-@app.get("/api/v1/reminders")
-def get_reminders(user_id: Optional[str] = Query(None)):
-    return database.list_reminders(user_id=user_id)
-
-
-@app.post("/api/v1/reminders")
-async def create_reminder(request: Request):
-    body = await request.json()
-    cat_labels = {"irrigation": "جدول الري", "treatment": "تسميد ومكافحة", "scan": "فحص متابعة"}
-    cat = body.get("category", "irrigation")
-    return database.insert_reminder({
-        "id": f"rem_{uuid.uuid4().hex[:10]}",
-        "user_id": body.get("user_id", "farmer_1"),
-        "title": body["title"],
-        "category": cat,
-        "category_ar": cat_labels.get(cat, "مهمة زراعية"),
-        "crop_type": body.get("crop_type", "corn"),
-        "due_at": body["due_at"],
-        "priority": body.get("priority", "medium"),
-        "completed": False,
-        "notes": body.get("notes", ""),
-    })
-
-
-@app.patch("/api/v1/reminders/{rem_id}")
-async def patch_reminder(rem_id: str, request: Request):
-    body = await request.json()
-    updated = database.update_reminder(rem_id, body)
-    if not updated:
-        raise AppError(404, "NOT_FOUND", "Reminder not found")
-    return updated
-
-
-@app.delete("/api/v1/reminders/{rem_id}")
-def remove_reminder(rem_id: str):
-    return {"deleted": database.delete_reminder(rem_id)}
-
-
-@app.get("/api/v1/contacts")
-def get_contacts(role: str = Query(...)):
-    if role == "farmer":
-        return [c for c in CONTACTS_REGISTRY if c["role"] == "engineer"]
-    if role == "engineer":
-        return [c for c in CONTACTS_REGISTRY if c["role"] in ("farmer", "researcher")]
-    if role == "researcher":
-        return [c for c in CONTACTS_REGISTRY if c["role"] in ("farmer", "engineer")]
-    return []
-
-
-@app.get("/api/v1/messages/{conversation_id}")
-def get_messages(conversation_id: str, role: Optional[str] = Query(None)):
-    if role == "farmer" and "res_" in conversation_id:
-        raise AppError(403, "FORBIDDEN", "Farmers cannot access researcher conversations")
-    return database.list_messages(conversation_id)
-
-
-@app.post("/api/v1/messages")
-async def post_message(request: Request):
-    body = await request.json()
-    sender_role = body.get("sender_role")
-    recipient_id = str(body.get("recipient_id", ""))
-    if sender_role == "farmer" and recipient_id.startswith("res_"):
-        raise AppError(403, "FORBIDDEN", "Farmers cannot message researchers directly")
-    sender = next((c for c in CONTACTS_REGISTRY if c["id"] == body.get("sender_id")), None)
-    return database.insert_message({
-        "id": f"m_{uuid.uuid4().hex[:10]}",
-        "conversation_id": body["conversation_id"],
-        "sender_id": body["sender_id"],
-        "sender_role": sender_role,
-        "sender_name": sender["name"] if sender else body.get("sender_name", ""),
-        "recipient_id": recipient_id,
-        "text": body["text"],
-        "scan_attachment": body.get("scan_attachment"),
-        "timestamp": body.get("timestamp") or "",
-    })
+    """Only the logged-in user's own diagnoses."""
+    items = database.list_diagnoses(user["id"], limit=limit, offset=offset)
+    for item in items:
+        item["image_url"] = auth.sign_path(item["image_url"])
+    return HistoryResponse(total=database.count_diagnoses(user["id"]), items=items)
 
 
 # ---------- research dataset (anonymous contributions) ----------
 
-def _research_record(row: dict) -> dict:
+def _research_record(row: dict, sign: bool = True) -> dict:
     """Public shape of a research sample. No uploader identity is ever stored."""
     return {
         "id": row["id"],
@@ -355,13 +208,13 @@ def _research_record(row: dict) -> dict:
         "latitude": row["latitude"],
         "longitude": row["longitude"],
         "timestamp": row["captured_at"] or row["created_at"],
-        "image_url": row["image_url"],
+        "image_url": auth.sign_path(row["image_url"]) if sign else row["image_url"],
         "image_hash": row["image_hash"],
         "dimensions": row["dimensions"],
         "quality_verified": True,
         "consent_anonymous": True,
         "consent_no_pii": True,
-        "download_url": f"/api/v1/research/{row['id']}/download",
+        "download_url": auth.sign_path(f"/api/v1/research/{row['id']}/download"),
     }
 
 
@@ -379,6 +232,7 @@ async def research_contribute(
     consent_anonymous: str = Form("false"),
     consent_no_pii: str = Form("false"),
     quality_verified: str = Form("false"),
+    user: dict = Depends(auth.require_role("farmer")),
 ):
     if not (_is_true(consent_anonymous) and _is_true(consent_no_pii)):
         raise AppError(400, "CONSENT_REQUIRED", "Both consent boxes must be accepted")
@@ -430,6 +284,7 @@ def research_dataset(
     crop_type: Optional[str] = Query(None),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
+    user: dict = Depends(auth.require_role("researcher")),
 ):
     crop = None if crop_type in (None, "", "all") else crop_type.lower()
     return {
@@ -442,7 +297,12 @@ def research_dataset(
 
 
 @app.get("/api/v1/research/{sample_id}/download")
-def research_download(sample_id: int):
+def research_download(
+    sample_id: int, exp: Optional[int] = Query(None), sig: Optional[str] = Query(None)
+):
+    # authorised by the signed link that only the researcher-only dataset endpoint hands out
+    if not auth.verify_signature(f"/api/v1/research/{sample_id}/download", exp, sig):
+        raise AppError(403, "FORBIDDEN", "Invalid or expired link")
     row = database.get_research_sample(sample_id)
     if row is None:
         raise AppError(404, "NOT_FOUND", "Sample not found")
@@ -454,3 +314,206 @@ def research_download(sample_id: int):
         media_type="image/jpeg",
         filename=f"phytonex_{row['crop_type']}_{row['image_hash']}.jpg",
     )
+
+
+# ---------- protected image files ----------
+
+@app.get("/uploads/{filename}")
+def get_upload(filename: str, exp: Optional[int] = Query(None), sig: Optional[str] = Query(None)):
+    """Images are only served with a short-lived signed link. The API creates that link
+    only for users allowed to see the image (owner, chat participants, researchers for
+    research samples), so a guessed filename returns 403."""
+    if not re.fullmatch(r"[A-Za-z0-9_]+\.jpg", filename):
+        raise AppError(404, "NOT_FOUND", "File not found")
+    if not auth.verify_signature(f"/uploads/{filename}", exp, sig):
+        raise AppError(403, "FORBIDDEN", "Invalid or expired link")
+    path = UPLOADS_DIR / filename
+    if not path.is_file():
+        raise AppError(404, "NOT_FOUND", "File not found")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=300"})
+
+
+# ---------- accounts, profiles and roles ----------
+
+def _public_user(user: dict) -> dict:
+    return {
+        "id": user["id"],
+        "name": user["name"],
+        "email": user["email"],
+        "roles": user["roles"],
+        "active_role": user["active_role"],
+        "region": user["region"],
+        "title": user["title"],
+        "specialty": user["specialty"],
+    }
+
+
+@app.post("/api/v1/auth/register", status_code=201)
+def register(body: RegisterBody):
+    email = body.email.strip().lower()
+    if database.get_user_by_email(email):
+        raise AppError(409, "EMAIL_TAKEN", "An account with this email already exists")
+    roles = list(dict.fromkeys(body.roles))  # unique, keeps order; first one is active
+    user = database.create_user(
+        name=body.name.strip(), email=email, password_hash=auth.hash_password(body.password),
+        roles=roles, region=body.region, title=body.title, specialty=body.specialty,
+    )
+    return {"token": auth.start_session(user["id"]), "user": _public_user(user)}
+
+
+@app.post("/api/v1/auth/login")
+def login(body: LoginBody):
+    user = database.get_user_by_email(body.email.strip().lower())
+    if user is None or not auth.check_password(body.password, user["password_hash"]):
+        raise AppError(401, "INVALID_CREDENTIALS", "Wrong email or password")
+    return {"token": auth.start_session(user["id"]), "user": _public_user(user)}
+
+
+@app.post("/api/v1/auth/logout")
+def logout(token: str = Depends(auth.current_token), user: dict = Depends(auth.current_user)):
+    auth.end_session(token)
+    return {"status": "ok"}
+
+
+@app.get("/api/v1/me")
+def me(user: dict = Depends(auth.current_user)):
+    return _public_user(user)
+
+
+@app.patch("/api/v1/me")
+def update_me(body: ProfilePatch, user: dict = Depends(auth.current_user)):
+    return _public_user(database.update_user(user["id"], **body.model_dump(exclude_none=True)))
+
+
+@app.post("/api/v1/me/roles")
+def add_role(body: RoleBody, user: dict = Depends(auth.current_user)):
+    """Give the account an extra profile (e.g. a farmer who is also an engineer)."""
+    return _public_user(database.add_user_role(user["id"], body.role))
+
+
+@app.post("/api/v1/me/active-role")
+def switch_role(body: RoleBody, user: dict = Depends(auth.current_user)):
+    """Change which profile the account is using right now."""
+    if body.role not in user["roles"]:
+        raise AppError(403, "FORBIDDEN", "This account does not have that profile")
+    return _public_user(database.update_user(user["id"], active_role=body.role))
+
+
+# ---------- reminders (private to each user) ----------
+
+CATEGORY_AR = {"irrigation": "جدول الري", "treatment": "تسميد ومكافحة", "scan": "فحص متابعة"}
+
+
+def _reminder_out(row: dict) -> dict:
+    return {**row, "completed": bool(row["completed"]), "category_ar": CATEGORY_AR.get(row["category"], "مهمة زراعية")}
+
+
+@app.get("/api/v1/reminders")
+def reminders_list(user: dict = Depends(auth.current_user)):
+    return [_reminder_out(r) for r in database.list_reminders(user["id"])]
+
+
+@app.post("/api/v1/reminders", status_code=201)
+def reminders_create(body: ReminderBody, user: dict = Depends(auth.current_user)):
+    return _reminder_out(database.insert_reminder(user["id"], **body.model_dump()))
+
+
+@app.patch("/api/v1/reminders/{reminder_id}")
+def reminders_update(reminder_id: int, body: ReminderPatch, user: dict = Depends(auth.current_user)):
+    row = database.update_reminder(user["id"], reminder_id, **body.model_dump(exclude_none=True))
+    if row is None:
+        raise AppError(404, "NOT_FOUND", "Reminder not found")
+    return _reminder_out(row)
+
+
+@app.delete("/api/v1/reminders/{reminder_id}")
+def reminders_delete(reminder_id: int, user: dict = Depends(auth.current_user)):
+    if not database.delete_reminder(user["id"], reminder_id):
+        raise AppError(404, "NOT_FOUND", "Reminder not found")
+    return {"deleted": True}
+
+
+# ---------- contacts and messages ----------
+
+ROLE_PRIORITY = ("engineer", "farmer", "researcher")
+
+
+def _conversation_id(a: int, b: int) -> str:
+    return f"conv_{min(a, b)}_{max(a, b)}"
+
+
+@app.get("/api/v1/contacts")
+def contacts(user: dict = Depends(auth.current_user)):
+    """People the active profile may message (farmers see engineers only, etc.)."""
+    allowed = auth.CAN_MESSAGE[user["active_role"]]
+    people: dict[int, dict] = {}
+    for r in database.list_users_with_role(allowed, user["id"]):
+        entry = people.setdefault(r["id"], {**r, "roles": []})
+        entry["roles"].append(r["role"])
+    out = []
+    for p in people.values():
+        out.append({
+            "id": p["id"], "name": p["name"], "title": p["title"], "region": p["region"],
+            "specialty": p["specialty"], "online": auth.is_online(p["last_seen"]),
+            "role": next(r for r in ROLE_PRIORITY if r in p["roles"]),
+            "conversation_id": _conversation_id(user["id"], p["id"]),
+        })
+    return out
+
+
+def _scan_view(diagnosis_id: Optional[int]) -> Optional[dict]:
+    d = database.get_diagnosis(diagnosis_id) if diagnosis_id else None
+    if d is None:
+        return None
+    lat = lng = None
+    m = re.search(r"\|(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\|", d["plant_id"] or "")
+    if m:
+        lat, lng = float(m.group(1)), float(m.group(2))
+    return {
+        "diagnosis_id": d["id"], "crop": d["crop"], "class_name": d["class_name"],
+        "confidence": d["confidence"], "severity": d["severity"],
+        "latitude": lat, "longitude": lng, "timestamp": d["created_at"],
+        "image_url": auth.sign_path(d["image_url"]),
+    }
+
+
+def _message_out(row: dict) -> dict:
+    return {
+        "id": row["id"], "sender_id": row["sender_id"], "sender_role": row["sender_role"],
+        "sender_name": row["sender_name"], "text": row["text"], "timestamp": row["created_at"],
+        "scan": _scan_view(row["diagnosis_id"]),
+    }
+
+
+def _check_participant(user: dict, conversation_id: str) -> None:
+    m = re.fullmatch(r"conv_(\d+)_(\d+)", conversation_id)
+    if not m or user["id"] not in (int(m.group(1)), int(m.group(2))):
+        raise AppError(403, "FORBIDDEN", "You are not part of this conversation")
+
+
+@app.get("/api/v1/messages/{conversation_id}")
+def messages_list(conversation_id: str, user: dict = Depends(auth.current_user)):
+    _check_participant(user, conversation_id)
+    return [_message_out(r) for r in database.list_messages(conversation_id)]
+
+
+@app.post("/api/v1/messages", status_code=201)
+def messages_send(body: MessageBody, user: dict = Depends(auth.current_user)):
+    other = database.get_user(body.recipient_id)
+    if other is None or other["id"] == user["id"]:
+        raise AppError(404, "NOT_FOUND", "Recipient not found")
+    if not (set(other["roles"]) & auth.CAN_MESSAGE[user["active_role"]]):
+        raise AppError(403, "FORBIDDEN", f"A {user['active_role']} cannot message this user")
+    if body.diagnosis_id is not None:
+        d = database.get_diagnosis(body.diagnosis_id)
+        # you can attach your own scan, or forward one that was shared with you
+        if d is None or not (d["user_id"] == user["id"]
+                             or database.user_has_seen_diagnosis(user["id"], d["id"])):
+            raise AppError(403, "FORBIDDEN", "You cannot attach this diagnosis")
+    conv = _conversation_id(user["id"], other["id"])
+    row = database.insert_message(
+        conversation_id=conv, sender_id=user["id"], sender_role=user["active_role"],
+        recipient_id=other["id"], text=body.text.strip(), diagnosis_id=body.diagnosis_id, scan=None,
+    )
+    row["sender_name"] = user["name"]
+    return _message_out(row)

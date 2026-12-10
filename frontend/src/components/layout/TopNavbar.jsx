@@ -12,6 +12,7 @@ import {
   Wifi,
   WifiOff,
   FlaskConical,
+  UserCircle2,
 } from 'lucide-react';
 
 const ROLE_OPTIONS = [
@@ -39,6 +40,8 @@ const ROLE_OPTIONS = [
 ];
 
 export default function TopNavbar({
+  user,
+  onOpenProfile,
   currentRole,
   onRoleChange,
   activePersonaId,
@@ -53,6 +56,8 @@ export default function TopNavbar({
   const activeRoleObj = ROLE_OPTIONS.find((r) => r.id === currentRole) || ROLE_OPTIONS[0];
   const personas = getPersonasByRole(currentRole);
   const currentPersona = getActivePersonaForRole(currentRole);
+  // مع حساب حقيقي نعرض فقط الأدوار التي يملكها المستخدم
+  const roleOptions = user ? ROLE_OPTIONS.filter((r) => user.roles.includes(r.id)) : ROLE_OPTIONS;
 
   return (
     <header className="sticky top-0 z-30 border-b border-emerald-950/10 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
@@ -127,7 +132,7 @@ export default function TopNavbar({
             role="group"
             aria-label="مبدّل الدور الوظيفي"
           >
-            {ROLE_OPTIONS.map((role) => {
+            {roleOptions.map((role) => {
               const Icon = role.icon;
               const active = currentRole === role.id;
               return (
@@ -147,24 +152,36 @@ export default function TopNavbar({
             })}
           </div>
 
-          {/* Active Profile Switcher (when multiple users exist for the role) */}
-          <div
-            className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-bold ${activeRoleObj.badgeClass}`}
-          >
-            <span className="h-2 w-2 shrink-0 rounded-full bg-[#40916C]" />
-            <select
-              value={activePersonaId || currentPersona?.id || ''}
-              onChange={(e) => onPersonaChange(e.target.value)}
-              aria-label="تبديل الملف الشخصي"
-              className="cursor-pointer bg-transparent py-0.5 text-xs font-bold text-[#1B4332] focus:outline-none"
+          {/* Real account: profile button. Demo mode: persona dropdown */}
+          {user ? (
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold hover:brightness-95 ${activeRoleObj.badgeClass}`}
+              title="الملف الشخصي وإدارة الأدوار"
             >
-              {personas.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
+              <UserCircle2 className="h-4 w-4" />
+              <span className="hidden max-w-[10rem] truncate sm:inline">{user.name}</span>
+            </button>
+          ) : (
+            <div
+              className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-bold ${activeRoleObj.badgeClass}`}
+            >
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[#40916C]" />
+              <select
+                value={activePersonaId || currentPersona?.id || ''}
+                onChange={(e) => onPersonaChange(e.target.value)}
+                aria-label="تبديل الملف الشخصي"
+                className="cursor-pointer bg-transparent py-0.5 text-xs font-bold text-[#1B4332] focus:outline-none"
+              >
+                {personas.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
       </div>
     </header>

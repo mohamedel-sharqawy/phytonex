@@ -113,3 +113,42 @@ All errors use the same shape:
 
 Format: `Crop___Disease` (three underscores between crop and disease).
 The final list comes from `classes.json` delivered by the ML side. Until then the mock model uses a few sample classes.
+
+---
+
+# Accounts, roles and access control (v1.1)
+
+All endpoints except `/health`, `/api/v1/auth/*` and signed file links need
+`Authorization: Bearer <token>` (returned by register/login). Errors keep the same shape
+and add `401 UNAUTHORIZED`, `401 INVALID_CREDENTIALS`, `403 FORBIDDEN`, `409 EMAIL_TAKEN`,
+`400 INVALID_REQUEST`, `404 NOT_FOUND`.
+
+| Method & path | Who | Purpose |
+|---|---|---|
+| `POST /api/v1/auth/register` `{name,email,password(8+),roles[],region?,title?,specialty?}` | public | create account; first role in `roles` is active. Returns `{token,user}` |
+| `POST /api/v1/auth/login` `{email,password}` | public | returns `{token,user}` |
+| `POST /api/v1/auth/logout` | any | ends the session |
+| `GET /api/v1/me`, `PATCH /api/v1/me` | any | read / edit profile (name, region, title, specialty) |
+| `POST /api/v1/me/roles` `{role}` | any | add another profile (farmer / engineer / researcher) to the same account |
+| `POST /api/v1/me/active-role` `{role}` | any | switch the profile in use (must be one the account has) |
+| `POST /predict`, `GET /history` | any | a diagnosis belongs to the user who made it; history returns only the caller's own |
+| `POST /api/v1/research/contribute` | farmer | anonymous sample (no user id is stored) |
+| `GET /api/v1/research/dataset` | researcher | list anonymous samples |
+| `GET/POST/PATCH/DELETE /api/v1/reminders` | any | private to each user |
+| `GET /api/v1/contacts` | any | people the active profile may message: farmer→engineers, engineer→farmers+researchers, researcher→farmers+engineers |
+| `GET /api/v1/messages/{conversation_id}` | participants | conversation id is `conv_<lowId>_<highId>` (given by `/contacts`) |
+| `POST /api/v1/messages` `{recipient_id,text,diagnosis_id?}` | any | `diagnosis_id` may be your own scan, or one that was shared with you (so an engineer can forward a case to a researcher) |
+
+## Images
+
+`/uploads/<file>.jpg` is no longer public. Every `image_url`, `heatmap_url` and
+`download_url` the API returns is a **signed, expiring link** (`?exp=..&sig=..`, valid
+about 1 hour) that is only issued to users allowed to see that image:
+
+- a diagnosis image → its owner, and people it was attached to in a chat
+- a research sample → researchers (and the farmer who just contributed it)
+
+A bare or tampered URL returns `403`. Set `PHYTONEX_SECRET` in production so links stay
+valid across server restarts (otherwise a random key is generated at startup).
+
+Demo accounts for local testing: `python backend/seed_demo.py` (password `demo12345`).

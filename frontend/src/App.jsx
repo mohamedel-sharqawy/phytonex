@@ -7,6 +7,8 @@ import RemindersWidget from './components/farmer/RemindersWidget';
 import EngineerInbox from './components/engineer/EngineerInbox';
 import DatasetGallery from './components/researcher/DatasetGallery';
 import ResearcherMessaging from './components/researcher/ResearcherMessaging';
+import LoginScreen from './components/auth/LoginScreen';
+import ProfileModal from './components/auth/ProfileModal';
 import {
   getApiMode,
   setApiMode,
@@ -15,6 +17,10 @@ import {
   checkBackendHealth,
   getActivePersonaForRole,
   setActivePersonaId,
+  getSessionUser,
+  subscribeSession,
+  restoreSession,
+  switchActiveRole,
 } from './services/api';
 
 const DEFAULT_TAB_BY_ROLE = {
@@ -61,13 +67,23 @@ const PAGE_TITLES = {
 };
 
 export default function App() {
-  const [currentRole, setCurrentRole] = useState('farmer');
+  const [mockRole, setCurrentRole] = useState('farmer');
   const [activePersonaId, setLocalPersonaId] = useState(
     () => getActivePersonaForRole('farmer')?.id || 'farmer_1'
   );
-  const [activeTab, setActiveTab] = useState(DEFAULT_TAB_BY_ROLE.farmer);
+  const [activeTabState, setActiveTab] = useState(DEFAULT_TAB_BY_ROLE.farmer);
   const [apiMode, setLocalApiMode] = useState(getApiMode());
   const [backendHealth, setBackendHealth] = useState({ reachable: false, model_loaded: false });
+  const [healthChecked, setHealthChecked] = useState(false);
+  const [user, setUser] = useState(getSessionUser());
+  const [authReady, setAuthReady] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
+
+  // مع حساب حقيقي الدور الحالي يأتي مباشرة من الخادم (بدون لحظة عرض بدور خاطئ)
+  const currentRole = apiMode === 'live' && user ? user.active_role : mockRole;
+  const activeTab = PAGE_TITLES[currentRole]?.[activeTabState]
+    ? activeTabState
+    : DEFAULT_TAB_BY_ROLE[currentRole];
 
   // حالة ربط فحص الورقة مع المحادثة أو نافذة الأبحاث
   const [pendingScanForChat, setPendingScanForChat] = useState(null);
@@ -78,16 +94,28 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState('');
 
   useEffect(() => {
-    const unsub = subscribeApiMode((mode) => setLocalApiMode(mode));
-    checkBackendHealth().then(setBackendHealth);
-    return unsub;
+    const unsubMode = subscribeApiMode((mode) => setLocalApiMode(mode));
+    const unsubSession = subscribeSession(setUser);
+    restoreSession().then(() => setAuthReady(true));
+    return () => {
+      unsubMode();
+      unsubSession();
+    };
   }, []);
 
   useEffect(() => {
     if (apiMode === 'live') {
-      checkBackendHealth().then(setBackendHealth);
+      checkBackendHealth().then((h) => {
+        setBackendHealth(h);
+        setHealthChecked(true);
+      });
     }
-  }, [apiMode]);
+  }, [apiMode, user]);
+
+  // عند تبديل الدور نبدأ من التبويب الافتراضي للدور الجديد
+  useEffect(() => {
+    setActiveTab(DEFAULT_TAB_BY_ROLE[currentRole]);
+  }, [currentRole]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -95,6 +123,10 @@ export default function App() {
   };
 
   const handleRoleChange = (newRole) => {
+    if (apiMode === 'live') {
+      switchActiveRole(newRole).catch((err) => showToast(err.message));
+      return;
+    }
     setCurrentRole(newRole);
     setLocalPersonaId(getActivePersonaForRole(newRole)?.id || '');
     setActiveTab(DEFAULT_TAB_BY_ROLE[newRole]);
@@ -132,8 +164,20 @@ export default function App() {
     PAGE_TITLES[currentRole]?.[activeTab] ||
     PAGE_TITLES[currentRole]?.[DEFAULT_TAB_BY_ROLE[currentRole]];
 
+  if (apiMode === 'live' && !user) {
+    if (!authReady) return null;
+    return (
+      <LoginScreen
+        serverDown={healthChecked && !backendHealth.reachable}
+        onUseDemo={() => setApiMode('mock')}
+      />
+    );
+  }
+
   return (
     <AppLayout
+      user={apiMode === 'live' ? user : null}
+      onOpenProfile={() => setShowProfile(true)}
       currentRole={currentRole}
       onRoleChange={handleRoleChange}
       activePersonaId={activePersonaId}
@@ -147,6 +191,8 @@ export default function App() {
       onToggleApiMode={handleToggleApiMode}
       onResetDemo={handleResetDemo}
     >
+      {showProfile && user && <ProfileModal user={user} onClose={() => setShowProfile(false)} />}
+
       {/* Toast Notification */}
       {toastMessage && (
         <div className="mb-4 rounded-xl border border-emerald-300 bg-[#D8F3DC] px-4 py-3 text-xs font-extrabold text-[#1B4332] shadow-xs">
