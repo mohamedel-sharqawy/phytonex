@@ -1,0 +1,11 @@
+.env
+.pytest_cache
+__pycache__
+*.py[cod]
+*.db
+*.sqlite
+*.sqlite3
+uploads/*
+!uploads/.gitkeep
+weights/**/*.h5
+weights/**/*.ipynb

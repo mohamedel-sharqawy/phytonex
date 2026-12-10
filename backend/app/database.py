@@ -1,4 +1,5 @@
 import json
+import os
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -6,7 +7,7 @@ from pathlib import Path
 from typing import Optional
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DB_PATH = BASE_DIR / "phytonex.db"
+DB_PATH = Path(os.environ.get("PHYTONEX_DB_PATH", BASE_DIR / "phytonex.db"))
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -102,6 +103,7 @@ def _now() -> str:
 
 @contextmanager
 def get_conn():
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     try:

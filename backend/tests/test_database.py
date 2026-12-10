@@ -53,6 +53,16 @@ def test_init_db_migrates_legacy_messages(tmp_path, monkeypatch):
     assert len(database.list_messages("conv_1_2")) == 2
 
 
+def test_get_conn_creates_database_parent_directory(tmp_path, monkeypatch):
+    db_path = tmp_path / "data" / "phytonex.db"
+    monkeypatch.setattr(database, "DB_PATH", db_path)
+
+    with database.get_conn() as conn:
+        conn.execute("SELECT 1")
+
+    assert db_path.is_file()
+
+
 def test_init_db_migrates_legacy_reminders(tmp_path, monkeypatch):
     db_path = tmp_path / "legacy.db"
     monkeypatch.setattr(database, "DB_PATH", db_path)
