@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import AppLayout from './components/layout/AppLayout';
 import LeafDetector from './components/farmer/LeafDetector';
 import ResearchUploadModal from './components/farmer/ResearchUploadModal';
+import FarmerRegistrationModal from './components/farmer/FarmerRegistrationModal';
 import FarmerChat from './components/farmer/FarmerChat';
 import RemindersWidget from './components/farmer/RemindersWidget';
 import EngineerInbox from './components/engineer/EngineerInbox';
@@ -91,6 +92,7 @@ export default function App() {
     open: false,
     prefill: null,
   });
+  const [registerModalOpen, setRegisterModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
 
   useEffect(() => {
@@ -190,6 +192,7 @@ export default function App() {
       backendHealth={backendHealth}
       onToggleApiMode={handleToggleApiMode}
       onResetDemo={handleResetDemo}
+      onOpenRegisterFarmer={() => setRegisterModalOpen(true)}
     >
       {showProfile && user && <ProfileModal user={user} onClose={() => setShowProfile(false)} />}
 
@@ -254,6 +257,17 @@ export default function App() {
           {activeTab === 'outreach' && <ResearcherMessaging key={activePersonaId} />}
         </>
       )}
+
+      <FarmerRegistrationModal
+        isOpen={registerModalOpen}
+        onClose={() => setRegisterModalOpen(false)}
+        onRegistered={(farmer) => {
+          setCurrentRole('farmer');
+          setLocalPersonaId(farmer.id);
+          setActiveTab('detect');
+          showToast(`تم تسجيل المزارع "${farmer.name}" وتفعيل ملفه الشخصي.`);
+        }}
+      />
     </AppLayout>
   );
 }

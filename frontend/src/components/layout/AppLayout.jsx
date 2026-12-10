@@ -17,6 +17,7 @@ export default function AppLayout({
   backendHealth,
   onToggleApiMode,
   onResetDemo,
+  onOpenRegisterFarmer,
   children,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -46,6 +47,7 @@ export default function AppLayout({
           backendHealth={backendHealth}
           onToggleApiMode={onToggleApiMode}
           onOpenMobileMenu={() => setMobileOpen(true)}
+          onOpenRegisterFarmer={onOpenRegisterFarmer}
         />
 
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">{children}</main>

@@ -17,12 +17,18 @@ import {
   History,
   ExternalLink,
   BarChart3,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   CROPS,
   predictLeafDisease,
   getDiagnosisHistory,
 } from '../../services/api';
+import {
+  speakDiagnosisAndRecommendations,
+  stopSpeech,
+} from '../../utils/speechReader';
 import {
   validateLeafImage,
   fileToThumbnailDataUrl,
@@ -58,6 +64,8 @@ export default function LeafDetector({ onConsultEngineer, onOpenResearchModal })
   const [prediction, setPrediction] = useState(null);
   const [submitError, setSubmitError] = useState('');
   const [historyData, setHistoryData] = useState({ total: 0, items: [], source: 'mock' });
+  const [autoSpeak, setAutoSpeak] = useState(true);
+  const [isSpeaking, setIsSpeaking] = useState(false);
 
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
@@ -69,6 +77,7 @@ export default function LeafDetector({ onConsultEngineer, onOpenResearchModal })
 
   useEffect(() => {
     loadHistory();
+    return () => stopSpeech();
   }, []);
 
   const captureMetadata = () => {
@@ -154,10 +163,17 @@ export default function LeafDetector({ onConsultEngineer, onOpenResearchModal })
         timestamp: capturedTimestamp || new Date().toISOString(),
       });
       const persistentPreview = await fileToThumbnailDataUrl(selectedFile, 640).catch(() => null);
-      setPrediction({
+      const finalPred = {
         ...result,
         imagePreviewUrl: persistentPreview || validation.previewUrl,
-      });
+      };
+      setPrediction(finalPred);
+      if (autoSpeak) {
+        speakDiagnosisAndRecommendations(finalPred, {
+          onStart: () => setIsSpeaking(true),
+          onEnd: () => setIsSpeaking(false),
+        });
+      }
       await loadHistory();
     } catch (err) {
       setSubmitError(err?.message || 'حدث خطأ أثناء تحليل الصورة. يرجى المحاولة مرة أخرى.');
@@ -562,12 +578,46 @@ export default function LeafDetector({ onConsultEngineer, onOpenResearchModal })
                   </p>
                 </div>
 
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold ${sev.badge}`}
-                >
-                  <SevIcon className="h-3.5 w-3.5" />
-                  <span>{sev.label}</span>
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isSpeaking) {
+                        stopSpeech();
+                        setIsSpeaking(false);
+                      } else {
+                        speakDiagnosisAndRecommendations(prediction, {
+                          onStart: () => setIsSpeaking(true),
+                          onEnd: () => setIsSpeaking(false),
+                        });
+                      }
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold transition ${
+                      isSpeaking
+                        ? 'border-rose-300 bg-rose-50 text-rose-800'
+                        : 'border-emerald-300 bg-[#D8F3DC] text-[#1B4332] hover:bg-emerald-200'
+                    }`}
+                  >
+                    {isSpeaking ? (
+                      <>
+                        <VolumeX className="h-3.5 w-3.5" />
+                        <span>إيقاف القراءة</span>
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="h-3.5 w-3.5" />
+                        <span>قراءة النتيجة صوتياً</span>
+                      </>
+                    )}
+                  </button>
+
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold ${sev.badge}`}
+                  >
+                    <SevIcon className="h-3.5 w-3.5" />
+                    <span>{sev.label}</span>
+                  </span>
+                </div>
               </div>
 
               {/* Confidence Progress Bar */}

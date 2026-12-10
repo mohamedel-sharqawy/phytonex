@@ -6,11 +6,15 @@ import {
   MapPin,
   Sparkles,
   MessageSquareText,
+  CalendarPlus,
+  X,
 } from 'lucide-react';
 import {
+  CROPS,
   getContacts,
   getMessages,
   sendMessage,
+  createReminder,
   getConversationId,
   getActivePersonaForRole,
   subscribeStore,
@@ -27,6 +31,16 @@ export default function EngineerInbox() {
   const [selectedScanCase, setSelectedScanCase] = useState(null);
   const [draftText, setDraftText] = useState('');
   const [sending, setSending] = useState(false);
+
+  // إرسال تذكير مقترح للمزارع
+  const [showReminderForm, setShowReminderForm] = useState(false);
+  const [remTitle, setRemTitle] = useState('');
+  const [remCategory, setRemCategory] = useState('treatment');
+  const [remCrop, setRemCrop] = useState('corn');
+  const [remPriority, setRemPriority] = useState('high');
+  const [remDueAt, setRemDueAt] = useState(() => new Date(Date.now() + 86400000).toISOString().slice(0, 16));
+  const [remNotes, setRemNotes] = useState('');
+  const [remSuccess, setRemSuccess] = useState('');
 
   const bottomRef = useRef(null);
 
@@ -208,10 +222,131 @@ export default function EngineerInbox() {
                     </h4>
                     <p className="text-[11px] text-slate-500">{selectedContact.specialty}</p>
                   </div>
-                  <span className="rounded-full bg-[#EDF1CE] px-2.5 py-1 text-[10px] font-extrabold text-[#1B4332]">
-                    {selectedContact.role === 'farmer' ? 'مزارع' : 'باحث علمي'}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {selectedContact.role === 'farmer' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowReminderForm((v) => !v);
+                          setRemSuccess('');
+                        }}
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#2D6A4F]/30 bg-[#D8F3DC]/60 px-2.5 py-1 text-[11px] font-extrabold text-[#1B4332] hover:bg-[#D8F3DC]"
+                      >
+                        <CalendarPlus className="h-3.5 w-3.5" />
+                        <span>إرسال تذكير للمزارع</span>
+                      </button>
+                    )}
+                    <span className="rounded-full bg-[#EDF1CE] px-2.5 py-1 text-[10px] font-extrabold text-[#1B4332]">
+                      {selectedContact.role === 'farmer' ? 'مزارع' : 'باحث علمي'}
+                    </span>
+                  </div>
                 </div>
+
+                {remSuccess && (
+                  <div className="mx-4 mt-3 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-900">
+                    {remSuccess}
+                  </div>
+                )}
+
+                {showReminderForm && selectedContact.role === 'farmer' && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!remTitle.trim()) return;
+                      await createReminder({
+                        user_id: selectedContact.id,
+                        title: remTitle.trim(),
+                        category: remCategory,
+                        crop_type: remCrop,
+                        priority: remPriority,
+                        due_at: new Date(remDueAt).toISOString(),
+                        notes: remNotes.trim(),
+                        approved: false,
+                        proposed_by: engineerPersona.name,
+                      });
+                      const convId = getConversationId(
+                        'engineer',
+                        engineerPersona.id,
+                        'farmer',
+                        selectedContact.id
+                      );
+                      await sendMessage({
+                        conversationId: convId,
+                        senderId: engineerPersona.id,
+                        senderRole: 'engineer',
+                        senderName: engineerPersona.name,
+                        recipientId: selectedContact.id,
+                        recipientRole: 'farmer',
+                        text: `أرسلت لك تذكيراً مقترحاً: «${remTitle.trim()}» — يرجى الموافقة عليه من صفحة التذكيرات ليضاف إلى جدولك.`,
+                      });
+                      setRemTitle('');
+                      setRemNotes('');
+                      setShowReminderForm(false);
+                      setRemSuccess(`تم إرسال التذكير المقترح إلى ${selectedContact.name} بانتظار موافقته.`);
+                    }}
+                    className="mx-4 mt-3 space-y-2.5 rounded-xl border border-[#2D6A4F]/25 bg-[#F8F9FA] p-3 text-xs"
+                  >
+                    <div className="flex items-center justify-between font-extrabold text-[#1B4332]">
+                      <span>اقتراح تذكير زراعي لـ {selectedContact.name}</span>
+                      <button type="button" onClick={() => setShowReminderForm(false)}>
+                        <X className="h-4 w-4 text-slate-500" />
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      value={remTitle}
+                      onChange={(e) => setRemTitle(e.target.value)}
+                      placeholder="عنوان التذكير (مثال: رش مبيد فطري وقائي)"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs"
+                    />
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      <select
+                        value={remCategory}
+                        onChange={(e) => setRemCategory(e.target.value)}
+                        className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px]"
+                      >
+                        <option value="treatment">تسميد ومكافحة</option>
+                        <option value="irrigation">جدول الري</option>
+                        <option value="scan">فحص متابعة</option>
+                      </select>
+                      <select
+                        value={remCrop}
+                        onChange={(e) => setRemCrop(e.target.value)}
+                        className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px]"
+                      >
+                        {CROPS.map((c) => (
+                          <option key={c.id} value={c.id}>{c.name_ar}</option>
+                        ))}
+                      </select>
+                      <select
+                        value={remPriority}
+                        onChange={(e) => setRemPriority(e.target.value)}
+                        className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px]"
+                      >
+                        <option value="high">أولوية عالية</option>
+                        <option value="medium">متوسطة</option>
+                        <option value="low">عادية</option>
+                      </select>
+                      <input
+                        type="datetime-local"
+                        required
+                        value={remDueAt}
+                        onChange={(e) => setRemDueAt(e.target.value)}
+                        className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[10px]"
+                        dir="ltr"
+                      />
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="submit"
+                        className="rounded-lg bg-[#1B4332] px-4 py-1.5 text-xs font-extrabold text-white hover:bg-[#2D6A4F]"
+                      >
+                        إرسال للموافقة
+                      </button>
+                    </div>
+                  </form>
+                )}
 
                 <div className="flex-1 space-y-3 overflow-y-auto bg-[#F8F9FA]/60 p-4">
                   {messages.length === 0 ? (

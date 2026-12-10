@@ -93,18 +93,77 @@ export default function RemindersWidget() {
     await loadReminders();
   };
 
-  const filtered = reminders.filter((r) => {
+  const pendingApprovals = reminders.filter((r) => r.approved === false);
+  const approvedReminders = reminders.filter((r) => r.approved !== false);
+
+  const filtered = approvedReminders.filter((r) => {
     if (statusFilter === 'active') return !r.completed;
     if (statusFilter === 'completed') return r.completed;
     return true;
   });
 
-  const activeCount = reminders.filter((r) => !r.completed).length;
-  const completedCount = reminders.filter((r) => r.completed).length;
-  const highPriorityCount = reminders.filter((r) => !r.completed && r.priority === 'high').length;
+  const activeCount = approvedReminders.filter((r) => !r.completed).length;
+  const completedCount = approvedReminders.filter((r) => r.completed).length;
+  const highPriorityCount = approvedReminders.filter((r) => !r.completed && r.priority === 'high').length;
 
   return (
     <div className="space-y-5">
+      {/* Pending Engineer-Proposed Reminders */}
+      {pendingApprovals.length > 0 && (
+        <div className="space-y-2.5 rounded-2xl border border-amber-300 bg-amber-50/70 p-4 shadow-xs">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-extrabold text-amber-950">
+              تذكيرات مقترحة من المهندس الزراعي بانتظار موافقتك ({pendingApprovals.length})
+            </h3>
+          </div>
+          <div className="space-y-2">
+            {pendingApprovals.map((rem) => (
+              <div
+                key={rem.id}
+                className="flex flex-col justify-between gap-3 rounded-xl border border-amber-200 bg-white p-3.5 sm:flex-row sm:items-center"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-extrabold text-[#1B4332]">{rem.title}</span>
+                    {rem.proposed_by && (
+                      <span className="rounded-full bg-[#D8F3DC] px-2.5 py-0.5 text-[10px] font-bold text-[#1B4332]">
+                        مقترح من: {rem.proposed_by}
+                      </span>
+                    )}
+                    <span className="rounded-full bg-[#EDF1CE] px-2 py-0.5 text-[10px] font-bold text-[#1B4332]">
+                      {CROP_LABEL_MAP[rem.crop_type] || rem.crop_type}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
+                    <Clock className="h-3.5 w-3.5 text-[#40916C]" />
+                    <span>{formatArabicDateTime(rem.due_at)}</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await updateReminder(rem.id, { approved: true });
+                      await loadReminders();
+                    }}
+                    className="rounded-xl bg-[#1B4332] px-3.5 py-2 text-xs font-extrabold text-white hover:bg-[#2D6A4F]"
+                  >
+                    موافقة وإضافة للائحة
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(rem.id)}
+                    className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                  >
+                    رفض
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Stats Row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-emerald-950/10 bg-white p-4 shadow-xs">

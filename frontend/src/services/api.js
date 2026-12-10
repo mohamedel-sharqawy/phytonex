@@ -1009,22 +1009,35 @@ export async function getResearchDataset(filters = {}) {
  * 5. إدارة التذكيرات الزراعية
  * GET / POST / PATCH /api/v1/reminders
  */
-export async function getReminders() {
+export async function getReminders(userId = null) {
+  const targetUserId = userId || getActivePersonaForRole('farmer')?.id || 'farmer_1';
   if (!useMockMode) {
     try {
-      const { data } = await apiClient.get('/api/v1/reminders');
+      const { data } = await apiClient.get('/api/v1/reminders', {
+        params: { user_id: targetUserId },
+      });
       return data;
     } catch (err) {
       throw new Error(apiErrorMessage(err, 'تعذر تحميل التذكيرات.'));
     }
   }
-  return [...store.reminders].sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
+  return [...store.reminders]
+    .filter((r) => !r.user_id || r.user_id === targetUserId)
+    .sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
 }
 
 export async function createReminder(payload) {
+  const targetUserId = payload.user_id || getActivePersonaForRole('farmer')?.id || 'farmer_1';
+  const enrichedPayload = {
+    ...payload,
+    user_id: targetUserId,
+    approved: payload.approved !== undefined ? payload.approved : true,
+    proposed_by: payload.proposed_by || null,
+  };
+
   if (!useMockMode) {
     try {
-      const { data } = await apiClient.post('/api/v1/reminders', payload);
+      const { data } = await apiClient.post('/api/v1/reminders', enrichedPayload);
       return data;
     } catch (err) {
       throw new Error(apiErrorMessage(err, 'تعذر إنشاء التذكير.'));
@@ -1039,6 +1052,7 @@ export async function createReminder(payload) {
 
   const created = {
     id: `rem_${Date.now()}`,
+    user_id: targetUserId,
     title: payload.title,
     category: payload.category || 'irrigation',
     category_ar: categoryLabels[payload.category] || 'مهمة زراعية',
@@ -1046,6 +1060,8 @@ export async function createReminder(payload) {
     due_at: payload.due_at,
     priority: payload.priority || 'medium',
     completed: false,
+    approved: enrichedPayload.approved,
+    proposed_by: enrichedPayload.proposed_by,
     notes: payload.notes || '',
   };
 
@@ -1055,6 +1071,35 @@ export async function createReminder(payload) {
   };
   persistStore();
   return created;
+}
+
+export function registerNewFarmer(profile) {
+  const newId = `farmer_${Date.now()}`;
+  const cropsText = (profile.commonCrops || []).join(' • ') || 'محاصيل متنوعة';
+  const newFarmer = {
+    id: newId,
+    role: 'farmer',
+    name: profile.fullName,
+    phone: profile.phone,
+    title: `مزارع — ${cropsText}`,
+    region: profile.governorate || profile.farmLocation || 'مصر',
+    farmLocation: profile.farmLocation,
+    farmSize: profile.farmArea ? `${profile.farmArea} فدان` : '',
+    soilType: profile.soilType,
+    waterSource: profile.waterSource,
+    irrigationSystem: profile.irrigationSystem,
+    commonCrops: profile.commonCrops || [],
+    specialty: cropsText,
+    online: true,
+  };
+
+  store = {
+    ...store,
+    contacts: [...store.contacts, newFarmer],
+  };
+  activePersonaByRole.farmer = newId;
+  persistStore();
+  return newFarmer;
 }
 
 export async function updateReminder(id, patch) {
