@@ -116,7 +116,89 @@ def init_db() -> None:
         if "user_id" not in cols:
             conn.execute("ALTER TABLE diagnoses ADD COLUMN user_id INTEGER REFERENCES users(id)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_diagnoses_user ON diagnoses(user_id, created_at DESC)")
+        _migrate_reminders(conn)
         _migrate_messages(conn)
+
+
+def _migrate_reminders(conn: sqlite3.Connection) -> None:
+    expected = {
+        "id", "user_id", "title", "category", "crop_type", "due_at",
+        "priority", "completed", "notes", "created_at",
+    }
+    columns = {
+        row["name"]: row["type"]
+        for row in conn.execute("PRAGMA table_info(reminders)")
+    }
+    if set(columns) == expected and columns["id"].upper() == "INTEGER":
+        return
+
+    legacy_rows = [
+        dict(row)
+        for row in conn.execute("SELECT * FROM reminders ORDER BY rowid").fetchall()
+    ]
+    conn.execute("DROP INDEX IF EXISTS idx_reminders_user")
+    conn.execute("ALTER TABLE reminders RENAME TO reminders_legacy")
+    conn.execute(
+        """CREATE TABLE reminders (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id     INTEGER NOT NULL REFERENCES users(id),
+            title       TEXT NOT NULL,
+            category    TEXT NOT NULL,
+            crop_type   TEXT NOT NULL,
+            due_at      TEXT NOT NULL,
+            priority    TEXT NOT NULL,
+            completed   INTEGER NOT NULL DEFAULT 0,
+            notes       TEXT NOT NULL DEFAULT '',
+            created_at  TEXT NOT NULL
+        )"""
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_reminders_user ON reminders(user_id)")
+
+    migrated_all = True
+    for row in legacy_rows:
+        try:
+            user_id = int(row["user_id"])
+        except (TypeError, ValueError):
+            migrated_all = False
+            continue
+        if conn.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone() is None:
+            migrated_all = False
+            continue
+
+        reminder_id = row.get("id")
+        try:
+            reminder_id = int(reminder_id)
+        except (TypeError, ValueError):
+            reminder_id = None
+
+        values = (
+            user_id,
+            row.get("title") or "",
+            row.get("category") or "irrigation",
+            row.get("crop_type") or "",
+            row.get("due_at") or "",
+            row.get("priority") or "normal",
+            int(bool(row.get("completed", 0))),
+            row.get("notes") or "",
+            row.get("created_at") or _now(),
+        )
+        if reminder_id is None:
+            conn.execute(
+                """INSERT INTO reminders
+                   (user_id, title, category, crop_type, due_at, priority, completed, notes, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                values,
+            )
+        else:
+            conn.execute(
+                """INSERT INTO reminders
+                   (id, user_id, title, category, crop_type, due_at, priority, completed, notes, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (reminder_id, *values),
+            )
+
+    if migrated_all:
+        conn.execute("DROP TABLE reminders_legacy")
 
 
 def _migrate_messages(conn: sqlite3.Connection) -> None:
