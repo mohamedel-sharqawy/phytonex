@@ -116,6 +116,78 @@ def init_db() -> None:
         if "user_id" not in cols:
             conn.execute("ALTER TABLE diagnoses ADD COLUMN user_id INTEGER REFERENCES users(id)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_diagnoses_user ON diagnoses(user_id, created_at DESC)")
+        _migrate_messages(conn)
+
+
+def _migrate_messages(conn: sqlite3.Connection) -> None:
+    expected = {
+        "id", "conversation_id", "sender_id", "sender_role", "recipient_id",
+        "text", "diagnosis_id", "scan_json", "created_at",
+    }
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(messages)")}
+    if columns == expected:
+        return
+
+    legacy_rows = [
+        dict(row)
+        for row in conn.execute("SELECT * FROM messages ORDER BY rowid").fetchall()
+    ]
+    conn.execute("DROP INDEX IF EXISTS idx_messages_conv")
+    conn.execute("ALTER TABLE messages RENAME TO messages_legacy")
+    conn.execute(
+        """CREATE TABLE messages (
+            id               INTEGER PRIMARY KEY AUTOINCREMENT,
+            conversation_id  TEXT NOT NULL,
+            sender_id        INTEGER NOT NULL REFERENCES users(id),
+            sender_role      TEXT NOT NULL,
+            recipient_id     INTEGER NOT NULL REFERENCES users(id),
+            text             TEXT NOT NULL,
+            diagnosis_id     INTEGER REFERENCES diagnoses(id),
+            scan_json        TEXT,
+            created_at       TEXT NOT NULL
+        )"""
+    )
+
+    for row in legacy_rows:
+        created_at = row.get("created_at") or row.get("timestamp") or _now()
+        scan_json = row.get("scan_json")
+        if scan_json is None:
+            scan_json = row.get("scan_attachment")
+        message_id = row.get("id")
+        try:
+            message_id = int(message_id)
+        except (TypeError, ValueError):
+            message_id = None
+
+        values = (
+            row.get("conversation_id"),
+            row.get("sender_id"),
+            row.get("sender_role") or "unknown",
+            row.get("recipient_id"),
+            row.get("text") or "",
+            row.get("diagnosis_id"),
+            scan_json,
+            created_at,
+        )
+        if message_id is None:
+            conn.execute(
+                """INSERT INTO messages
+                   (conversation_id, sender_id, sender_role, recipient_id, text,
+                    diagnosis_id, scan_json, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                values,
+            )
+        else:
+            conn.execute(
+                """INSERT INTO messages
+                   (id, conversation_id, sender_id, sender_role, recipient_id, text,
+                    diagnosis_id, scan_json, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (message_id, *values),
+            )
+
+    conn.execute("DROP TABLE messages_legacy")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, id)")
 
 
 # ---------- users, roles, sessions ----------

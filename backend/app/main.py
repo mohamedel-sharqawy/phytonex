@@ -13,6 +13,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
+from starlette.concurrency import run_in_threadpool
 
 from . import auth, database, model, quality, recommendations, severity
 from .errors import AppError
@@ -148,8 +149,8 @@ async def predict(
     image.save(UPLOADS_DIR / filename, format="JPEG", quality=90)
     image_url = f"/uploads/{filename}"
 
-    # run the model (mock for now)
-    out = model.predict(image)
+    # Keep CPU-bound inference from blocking other ASGI requests.
+    out = await run_in_threadpool(model.predict, image)
     crop, disease = split_class_name(out.class_name)
     sev = None if out.is_uncertain else severity.estimate_severity(image, out.class_name)
     row = database.insert_diagnosis(

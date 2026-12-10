@@ -7,6 +7,7 @@ import { BACKEND_CLASSES } from '../data/backendClasses';
  * FastAPI Base URL configured via VITE_API_BASE_URL
  */
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const PREDICTION_TIMEOUT_MS = 180000;
 
 const STORAGE_KEY = 'phytonex_platform_state_v1';
 
@@ -82,6 +83,9 @@ apiClient.interceptors.response.use(
 /** رسالة خطأ مفهومة من استجابة الخادم أو من انقطاع الاتصال */
 function apiErrorMessage(err, fallback) {
   if (err?.response) return translateFastApiError(err) || fallback;
+  if (err?.code === 'ECONNABORTED' || err?.code === 'ETIMEDOUT') {
+    return 'استغرق الطلب وقتًا أطول من المتوقع. أعد المحاولة بعد قليل.';
+  }
   return 'تعذر الاتصال بالخادم. تأكد من تشغيل الخادم ثم أعد المحاولة.';
 }
 
@@ -677,6 +681,7 @@ export async function predictLeafDisease({ file, cropType, latitude, longitude, 
     try {
       const { data } = await apiClient.post('/predict', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: PREDICTION_TIMEOUT_MS,
       });
 
       const classMeta = BACKEND_CLASSES[data.class_name];
