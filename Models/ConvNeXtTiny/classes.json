@@ -1,0 +1,36 @@
+{
+    "potato": [
+        "Potato___Early_Blight",
+        "Potato___Healthy",
+        "Potato___Late_Blight"
+    ],
+    "corn": [
+        "Corn___Common_Rust",
+        "Corn___Gray_Leaf_Spot",
+        "Corn___Healthy",
+        "Corn___Northern_Leaf_Blight"
+    ],
+    "rice": [
+        "Rice_BrownSpot",
+        "Rice_Healthy",
+        "Rice_Hispa",
+        "Rice_LeafBlast"
+    ],
+    "wheat": [
+        "Wheat_Aphid",
+        "Wheat_BlackRust",
+        "Wheat_Blast",
+        "Wheat_BrownRust",
+        "Wheat_CommonRootRot",
+        "Wheat_FusariumHeadBlight",
+        "Wheat_Healthy",
+        "Wheat_LeafBlight",
+        "Wheat_Mildew",
+        "Wheat_Mite",
+        "Wheat_Septoria",
+        "Wheat_Smut",
+        "Wheat_Stemfly",
+        "Wheat_Tanspot",
+        "Wheat_YellowRust"
+    ]
+}
