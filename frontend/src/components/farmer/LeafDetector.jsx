@@ -64,7 +64,6 @@ export default function LeafDetector({ onConsultEngineer, onOpenResearchModal })
   const [prediction, setPrediction] = useState(null);
   const [submitError, setSubmitError] = useState('');
   const [historyData, setHistoryData] = useState({ total: 0, items: [], source: 'mock' });
-  const [autoSpeak, setAutoSpeak] = useState(true);
   const [isSpeaking, setIsSpeaking] = useState(false);
 
   const fileInputRef = useRef(null);
@@ -168,12 +167,6 @@ export default function LeafDetector({ onConsultEngineer, onOpenResearchModal })
         imagePreviewUrl: persistentPreview || validation.previewUrl,
       };
       setPrediction(finalPred);
-      if (autoSpeak) {
-        speakDiagnosisAndRecommendations(finalPred, {
-          onStart: () => setIsSpeaking(true),
-          onEnd: () => setIsSpeaking(false),
-        });
-      }
       await loadHistory();
     } catch (err) {
       setSubmitError(err?.message || 'حدث خطأ أثناء تحليل الصورة. يرجى المحاولة مرة أخرى.');
