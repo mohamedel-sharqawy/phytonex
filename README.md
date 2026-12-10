@@ -189,3 +189,31 @@ PhytoNex is currently being developed as an AI-powered plant health intelligence
 ---
 
 **PhytoNex – Smarter Plant Care Through Artificial Intelligence.** 🌱
+
+## Production Docker deployment
+
+The production stack runs the FastAPI backend and the built React frontend in
+separate containers. The backend is not published to the host; the unprivileged
+Nginx frontend serves the app and proxies API requests. SQLite data and uploads
+are stored in named Docker volumes.
+
+1. Install Docker with the Compose plugin.
+2. Copy `.env.example` to `.env` and set `PHYTONEX_SECRET` to a new persistent
+   secret (generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`).
+   Do not commit `.env`.
+3. Place all four `EfficientNetB0_{corn,potato,rice,wheat}.weights.h5` model
+   files in `backend/weights/EfficientNetB0/`, or set `MODEL_WEIGHTS_DIR` in
+   `.env` to the directory containing those files and their class-label JSON
+   files. Model weights are not stored in Git.
+4. Start the stack with `docker compose up --build -d` and check it with
+   `docker compose ps`.
+
+The app is available at `http://127.0.0.1:8080` by default. For public
+production access, place a TLS-terminating reverse proxy in front of this
+localhost-only port. Keep the signing secret stable across restarts and
+backups; rotating it invalidates existing signed media links. Back up the
+`backend_data` and `uploads_data` Docker volumes. Set `CORS_ORIGINS` only when
+cross-origin browser access is intentionally required.
+
+Run `docker compose down` to stop the stack without removing persisted data.
+`docker compose down -v` permanently removes the database and uploaded files.
