@@ -75,7 +75,7 @@ Dataset selection and preprocessing will depend on the specific AI tasks being i
 | Machine Learning | Scikit-learn |
 | Explainable AI | Grad-CAM |
 | Backend | FastAPI |
-| Frontend | Streamlit |
+| Frontend | HTML, CSS, JS(React) |
 | Database | PostgreSQL |
 | Experiment Tracking | MLflow |
 | Deployment | Docker |
