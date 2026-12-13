@@ -69,7 +69,7 @@ Dataset selection and preprocessing will depend on the specific AI tasks being i
 | Area | Technologies |
 |---|---|
 | Programming Language | Python |
-| Deep Learning | PyTorch |
+| Deep Learning | TensorFlow |
 | Computer Vision | OpenCV |
 | Data Processing | NumPy, Pandas |
 | Machine Learning | Scikit-learn |
